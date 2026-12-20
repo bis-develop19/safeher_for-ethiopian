@@ -3,7 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "admin",
+    "user",
+    "mentor",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite",
     "dev:user": "vite --open /user/dashboard",
@@ -20,6 +25,7 @@
     "react-i18next": "^15.4.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",

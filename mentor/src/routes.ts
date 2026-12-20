@@ -41,8 +41,10 @@ export const mentorNavigation: MentorNavigationItem[] = [
   { section: "settings", labelKey: "nav.settings", icon: Settings },
 ];
 
-export function mentorPath(section: MentorSection) {
-  return `/mentor/${section}`;
+const mentorBasePath = import.meta.env.VITE_SAFEHER_STANDALONE === "true" ? "" : "/mentor";
+
+export function mentorPath(section: MentorSection | "sign-in" | "create-account") {
+  return `${mentorBasePath}/${section}`;
 }
 
 export function sectionFromPath(pathname: string): MentorSection | null {
@@ -52,5 +54,11 @@ export function sectionFromPath(pathname: string): MentorSection | null {
 }
 
 export function isMentorPath(pathname: string) {
-  return pathname === "/mentor" || pathname.startsWith("/mentor/");
+  if (mentorBasePath) return pathname === "/mentor" || pathname.startsWith("/mentor/");
+
+  const cleanPath = pathname.replace(/\/+$/, "") || "/";
+  return cleanPath === "/"
+    || cleanPath === "/sign-in"
+    || cleanPath === "/create-account"
+    || (cleanPath.startsWith("/") && !cleanPath.slice(1).includes("/") && sectionFromPath(cleanPath) !== null);
 }

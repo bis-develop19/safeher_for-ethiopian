@@ -1,0 +1,19 @@
+{
+  "name": "@safeher/admin-app",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@safeher/i18n": "1.0.0",
+    "@safeher/types": "1.0.0",
+    "@safeher/ui": "1.0.0",
+    "@safeher/utils": "1.0.0",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}

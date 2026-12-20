@@ -8,10 +8,10 @@ import { barValues } from "@safeher/ui/data";
 import { SectionHeading, StatCard } from "@safeher/ui/primitives";
 import { formatDate, formatNumber } from "@safeher/i18n";
 import type { DashboardHomeProps } from "@safeher/types";
-import { AccountManagement } from "../../../apps/admin/src/AccountManagement";
-import { ProtectionManagement } from "../../../apps/admin/src/ProtectionManagement";
-import { ScholarshipManagement } from "../../../apps/admin/src/ScholarshipManagement";
-import { getAdminModule } from "../../../apps/admin/src/admin-navigation";
+import { AccountManagement } from "../../AccountManagement";
+import { ProtectionManagement } from "../../ProtectionManagement";
+import { ScholarshipManagement } from "../../ScholarshipManagement";
+import { getAdminModule } from "../../admin-navigation";
 import { currentRoute } from "@safeher/utils";
 
 export function AdminDashboard({ go, showToast }: DashboardHomeProps) {

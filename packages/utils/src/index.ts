@@ -28,10 +28,6 @@ export function currentRoute() {
 }
 
 export function navigate(path: string) {
-  if (window.location.pathname.startsWith("/apps/") && window.location.hash) {
-    window.location.hash = path;
-    return;
-  }
   const appBase = ["/admin", "/mentor", "/user"].find((base) => (
     window.location.pathname === base || window.location.pathname.startsWith(`${base}/`)
   )) || "";

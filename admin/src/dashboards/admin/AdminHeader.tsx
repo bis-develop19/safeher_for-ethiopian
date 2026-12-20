@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DashboardHeader } from "../../../packages/ui/src/DashboardHeader";
+import { DashboardHeader } from "../../../../packages/ui/src/DashboardHeader";
 import type { DashboardHeaderProps } from "@safeher/types";
-import { getAdminModule } from "../../../apps/admin/src/admin-navigation";
+import { getAdminModule } from "../../admin-navigation";
 
 export function AdminHeader(props: DashboardHeaderProps) {
   const { t } = useTranslation("admin");

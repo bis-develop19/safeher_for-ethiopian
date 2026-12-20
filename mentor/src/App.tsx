@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DashboardHeader, SafeherLogo } from "@safeher/ui";
-import { changeLanguage, formatDate, formatNumber, formatTime, supportedLanguages } from "@safeher/i18n";
+import i18n, { changeLanguage, formatDate, formatNumber, formatTime, supportedLanguages } from "@safeher/i18n";
 import { readSafeherDemoState, safeherDemoStateEvent, type DemoAccountStatus } from "@safeher/utils";
 import type {
   AssessmentKind, MentorAssessment, MentorCourse, MentorLesson, MentorMaterial,
@@ -17,6 +17,10 @@ import {
   initialMaterials, initialNotifications, initialSessions, initialStudents,
 } from "./mentor-data";
 import { isMentorPath, mentorNavigation, mentorPath, sectionFromPath, type MentorSection } from "./routes";
+import { mentorTranslations } from "./mentor-translations";
+import "./dashboards/mentor/mentor.css";
+import "../../packages/ui/src/styles.css";
+import "./mentor-app.css";
 
 type ModalState = {
   type: "course" | "lesson" | "material" | "quiz" | "assignment" | "session";
@@ -33,6 +37,10 @@ const languageNames: Record<(typeof supportedLanguages)[number], string> = {
 
 const newId = (prefix: string) => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 
+for (const language of supportedLanguages) {
+  i18n.addResourceBundle(language, "mentor", mentorTranslations[language], true, true);
+}
+
 function routeFromLocation() {
   const { pathname } = window.location;
   if (pathname.endsWith("/sign-in")) return "sign-in";
@@ -40,7 +48,7 @@ function routeFromLocation() {
   return sectionFromPath(pathname);
 }
 
-export function MentorApp() {
+export function App() {
   const { t: mt, i18n } = useTranslation("mentor");
   const { t } = useTranslation();
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
@@ -85,7 +93,9 @@ export function MentorApp() {
   const activeSection: MentorSection = (route && route !== "sign-in" && route !== "create-account" ? route : "dashboard") as MentorSection;
 
   const navigate = (path: string) => {
-    const destination = path.startsWith("/mentor") ? path : mentorPath(path as MentorSection);
+    const destination = path.startsWith("/")
+      ? `${import.meta.env.VITE_SAFEHER_STANDALONE === "true" ? "" : "/mentor"}${path.startsWith("/mentor") ? path.slice("/mentor".length) : path}`
+      : mentorPath(path as MentorSection);
     window.history.pushState({}, "", destination);
     setCurrentPath(window.location.pathname);
     setMobileNav(false);
@@ -119,14 +129,14 @@ export function MentorApp() {
   useEffect(() => {
     if (!role && route !== "sign-in") {
       const requestedPath = window.location.pathname;
-      const safeNextPath = isMentorPath(requestedPath) ? requestedPath : "/mentor/dashboard";
-      window.history.replaceState({}, "", `/mentor/sign-in?next=${encodeURIComponent(safeNextPath)}`);
+      const safeNextPath = isMentorPath(requestedPath) ? requestedPath : mentorPath("dashboard");
+      window.history.replaceState({}, "", `${mentorPath("sign-in")}?next=${encodeURIComponent(safeNextPath)}`);
       setCurrentPath(window.location.pathname);
     } else if (role === "mentor" && route === "sign-in") {
       const requestedPath = new URLSearchParams(window.location.search).get("next");
-      navigate(requestedPath && isMentorPath(requestedPath) ? requestedPath : "/mentor/dashboard");
+      navigate(requestedPath && isMentorPath(requestedPath) ? requestedPath : mentorPath("dashboard"));
     } else if (role === "mentor" && !route && isMentorPath(currentPath)) {
-      navigate("/mentor/dashboard");
+      navigate(mentorPath("dashboard"));
     }
   }, [currentPath, role, route]);
 
@@ -159,19 +169,19 @@ export function MentorApp() {
     setMentorName(nameFromEmail || "Mentor");
     setRole("mentor");
     const requestedPath = new URLSearchParams(window.location.search).get("next");
-    navigate(requestedPath && isMentorPath(requestedPath) ? requestedPath : "/mentor/dashboard");
+    navigate(requestedPath && isMentorPath(requestedPath) ? requestedPath : mentorPath("dashboard"));
   };
 
   const signOut = () => {
     const requestedPath = window.location.pathname;
     const returnPath = isMentorPath(requestedPath) && !requestedPath.endsWith("/sign-in")
       ? requestedPath
-      : "/mentor/dashboard";
+      : mentorPath("dashboard");
     sessionStorage.removeItem("safeher-demo-role");
     sessionStorage.removeItem("safeher-demo-email");
     sessionStorage.removeItem("safeher-demo-name");
     setRole(null);
-    navigate(`/mentor/sign-in?next=${encodeURIComponent(returnPath)}`);
+    navigate(`${mentorPath("sign-in")}?next=${encodeURIComponent(returnPath)}`);
   };
 
   const courseTitle = (course: MentorCourse) => course.titleKey ? mt(course.titleKey) : course.title;
@@ -331,7 +341,7 @@ export function MentorApp() {
     return <div className="mentor-auth-loading" aria-live="polite">{mt("common.loading")}</div>;
   }
   if (!role && route === "sign-in") {
-    return <MentorSignIn onSubmit={signIn} onHome={() => navigate("/mentor/dashboard")} t={mt} />;
+    return <MentorSignIn onSubmit={signIn} onHome={() => navigate(mentorPath("dashboard"))} t={mt} />;
   }
 
   const pageTitle = mt(`nav.${activeSection}`);

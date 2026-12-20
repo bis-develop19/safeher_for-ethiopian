@@ -6,7 +6,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { SafeherLogo } from "@safeher/ui";
 import type { DashboardSidebarProps } from "@safeher/types";
-import { getAdminModule, navigateAdminModule } from "../../../apps/admin/src/admin-navigation";
+import { getAdminModule, navigateAdminModule } from "../../admin-navigation";
 
 export function AdminSidebar({ route, go, mobileNav, signOut }: DashboardSidebarProps) {
   const { t } = useTranslation();

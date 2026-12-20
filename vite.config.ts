@@ -28,9 +28,7 @@ export default defineConfig({
     rollupOptions: {
       input: [
         "index.html",
-        "apps/user/index.html",
-        "apps/mentor/index.html",
-        "apps/admin/index.html",
+        "user/index.html",
         "mentor/index.html",
         "admin/index.html",
         "user/dashboard/index.html",
