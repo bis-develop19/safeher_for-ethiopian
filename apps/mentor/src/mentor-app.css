@@ -262,3 +262,43 @@
   .mentor-modal { max-height: 94vh; padding: 15px; border-radius: 14px 14px 8px 8px; }
   .mentor-auth-card { padding: 20px; }
 }
+
+.mentor-app-shell .mentor-page-intro p, .mentor-app-shell .mentor-stat-label,
+.mentor-app-shell .mentor-stat-card small, .mentor-app-shell .mentor-chart-bar small,
+.mentor-app-shell .mentor-chart-legend, .mentor-app-shell .mentor-activity small,
+.mentor-app-shell .mentor-mini-student small, .mentor-app-shell .mentor-demo-note,
+.mentor-app-shell .mentor-scope-note, .mentor-app-shell .mentor-search,
+.mentor-app-shell .mentor-table th, .mentor-app-shell .mentor-table td,
+.mentor-app-shell .mentor-person > span:last-child small, .mentor-app-shell .mentor-table-sub,
+.mentor-app-shell .mentor-progress-value, .mentor-app-shell .mentor-empty-state,
+.mentor-app-shell .mentor-content-card > p, .mentor-app-shell .mentor-content-meta,
+.mentor-app-shell .mentor-module-list span, .mentor-app-shell .mentor-assessment-heading small,
+.mentor-app-shell .mentor-session-details p, .mentor-app-shell .mentor-session-details > small,
+.mentor-app-shell .mentor-progress-info small, .mentor-app-shell .mentor-conversation small,
+.mentor-app-shell .mentor-chat > header small, .mentor-app-shell .mentor-chat-bubble small,
+.mentor-app-shell .mentor-notification small, .mentor-app-shell .mentor-profile-banner p,
+.mentor-app-shell .mentor-form-disclaimer, .mentor-app-shell .mentor-student-metrics span,
+.mentor-app-shell .mentor-field, .mentor-app-shell .mentor-modal > header h2 {
+  color: #53637a;
+}
+.mentor-app-shell .mentor-eyebrow { color: #79631e; }
+.mentor-app-shell .mentor-stat-card strong, .mentor-app-shell .mentor-panel h3,
+.mentor-app-shell .mentor-table td strong, .mentor-app-shell .mentor-mini-student strong,
+.mentor-app-shell .mentor-activity strong, .mentor-app-shell .mentor-profile-banner h2,
+.mentor-app-shell .mentor-progress-info strong, .mentor-app-shell .mentor-conversation strong,
+.mentor-app-shell .mentor-chat > header strong, .mentor-app-shell .mentor-notification strong {
+  color: #293a52;
+}
+.mentor-app-shell .mentor-search input, .mentor-app-shell .mentor-field input,
+.mentor-app-shell .mentor-field textarea, .mentor-app-shell .mentor-field select,
+.mentor-app-shell .mentor-select { color: #34445d; }
+.mentor-app-shell .mentor-search input::placeholder { color: #64748b; opacity: 1; }
+.mentor-app-shell .mentor-table-sub, .mentor-app-shell .mentor-person > span:last-child small {
+  color: #53637a;
+}
+.mentor-app-shell .mentor-status.status-draft, .mentor-app-shell .mentor-status.status-inProgress { color: #43536b; }
+.mentor-app-shell .mentor-text-action { color: #70591a; }
+.mentor-app-shell .mentor-text-action.danger { color: #963b43; }
+.mentor-app-shell .mentor-chat-bubble p, .mentor-app-shell .mentor-session-details p,
+.mentor-app-shell .mentor-assessment > p, .mentor-app-shell .student-detail-modal > p { color: #43536b; }
+.mentor-app-shell .mentor-student-metrics strong { color: #293a52; }

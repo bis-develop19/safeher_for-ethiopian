@@ -49,9 +49,9 @@ export const extensions = [
 ];
 
 export const courses = [
-  { titleKey: "courseSpeaking", categoryKey: "categoryLeadership", categoryId: "leadership", descriptionKey: "courseDescriptionPublicSpeaking", progress: 68, mentor: "Dr. Hana Bekele", color: "gold" },
-  { titleKey: "courseDataScience", categoryKey: "categoryTechnology", categoryId: "technology", descriptionKey: "courseDescriptionDataScience", progress: 34, mentor: "Mekdes Abebe", color: "blue" },
-  { titleKey: "courseResearchWriting", categoryKey: "categoryAcademic", categoryId: "academic", descriptionKey: "courseDescriptionResearch", progress: 82, mentor: "Sara Tadesse", color: "plum" },
+  { titleKey: "courseSpeaking", nextLessonKey: "lessonSpeaking", categoryKey: "categoryLeadership", categoryId: "leadership", descriptionKey: "courseDescriptionPublicSpeaking", progress: 68, mentor: "Dr. Hana Bekele", color: "gold" },
+  { titleKey: "courseDataScience", nextLessonKey: "lessonDataScience", categoryKey: "categoryTechnology", categoryId: "technology", descriptionKey: "courseDescriptionDataScience", progress: 34, mentor: "Mekdes Abebe", color: "blue" },
+  { titleKey: "courseResearchWriting", nextLessonKey: "lessonResearchWriting", categoryKey: "categoryAcademic", categoryId: "academic", descriptionKey: "courseDescriptionResearch", progress: 82, mentor: "Sara Tadesse", color: "plum" },
 ];
 
 export const opportunities = [

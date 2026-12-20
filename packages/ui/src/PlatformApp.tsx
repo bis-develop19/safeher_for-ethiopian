@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight, Bookmark, BookOpen, BriefcaseBusiness, Check, ChevronDown, ChevronLeft,
-  Clock3, FileText, Filter, GraduationCap, Heart, HeartHandshake, Lightbulb, MessageCircle,
-  MoreHorizontal, Plus, Search, ShieldCheck, Sparkles, X,
+  Clock3, Eye, EyeOff, FileText, Filter, GraduationCap, Heart, HeartHandshake, Lightbulb, MessageCircle,
+  MoreHorizontal, Plus, Search, ShieldAlert, ShieldCheck, Siren, Sparkles, X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "./DashboardHeader";
@@ -13,7 +13,8 @@ import { courses, extensions, mentorStudents, opportunities, pillars } from "./d
 import type { AppRole, AppRouteConfig, DashboardComponents } from "@safeher/types";
 import {
   currentRoute, entryFor, formatName, isProtectedRoute, navigate, readSafeherDemoState,
-  roleLabel, safeherDemoStateEvent, type DemoScholarship, type DemoAccountStatus,
+  roleLabel, safeherDemoStateEvent, type DemoScholarship, type DemoOpportunityCategory,
+  type DemoAccountStatus,
 } from "@safeher/utils";
 
 type ModalType = "report" | "new-session" | "new-material" | "invite" | "profile" | null;
@@ -178,7 +179,14 @@ export function PlatformApp({ config, components }: { config: AppRouteConfig; co
     : [];
   const userOpportunities: OpportunityItem[] = [
     ...opportunities,
-    ...publishedScholarships.map((item) => ({ ...item, typeId: "scholarship" as const, typeKey: "categoryScholarship" })),
+    ...publishedScholarships.map((item) => {
+      const category = item.category || "Scholarship";
+      return {
+        ...item,
+        typeId: category.toLowerCase() as DemoOpportunityCategoryId,
+        typeKey: category === "Other" ? "categoryOther" : `category${category}`,
+      };
+    }),
   ];
   const filteredOpportunities = userOpportunities.filter((item) => {
     const title = "titleKey" in item ? t(item.titleKey) : item.title;
@@ -186,22 +194,24 @@ export function PlatformApp({ config, components }: { config: AppRouteConfig; co
     const matchesFilter = filter === "all" || item.typeId === filter;
     return matchesText && matchesFilter;
   });
+  const dashboardHome = () => <components.Home name={displayName || formatName(userEmail)} go={go} openModal={setModal} showToast={showToast} toggleSaved={toggleSaved} saved={saved} />;
   const pageContent = () => {
     if (route === "/dashboard") {
-      return <components.Home name={displayName || formatName(userEmail)} go={go} openModal={setModal} showToast={showToast} toggleSaved={toggleSaved} saved={saved} />;
+      return dashboardHome();
     }
     if (route === "/academic" || route === "/academy") {
-      return <AcademicPage go={go} showToast={showToast} />;
+      return <AcademicPage go={go} showToast={showToast} locationSearch={locationSearch} />;
     }
     if (route === "/protect") {
-      return <ProtectPage openModal={() => setModal("report")} showToast={showToast} />;
+      return modeRole === "admin" ? dashboardHome() : <ProtectPage openModal={() => setModal("report")} showToast={showToast} />;
     }
     if (route === "/opportunities") {
-      return <OpportunitiesPage search={search} filter={filter} setFilter={setFilter} items={filteredOpportunities} saved={saved} toggleSaved={toggleSaved} showToast={showToast} />;
+      if (modeRole === "admin") return dashboardHome();
+      return <OpportunitiesPage search={search} filter={filter} setFilter={setFilter} items={filteredOpportunities} saved={saved} toggleSaved={toggleSaved} />;
     }
     if (route === "/career" && modeRole === "admin") {
       const employment = opportunities.filter((item) => item.typeId === "employment" && `${t(item.titleKey)} ${item.organization}`.toLowerCase().includes(search.toLowerCase()));
-      return <OpportunitiesPage search={search} filter="employment" setFilter={setFilter} items={employment} saved={saved} toggleSaved={toggleSaved} showToast={showToast} />;
+      return <OpportunitiesPage search={search} filter="employment" setFilter={setFilter} items={employment} saved={saved} toggleSaved={toggleSaved} />;
     }
     if (route === "/innovation") {
       return <InnovationPage showToast={showToast} />;
@@ -274,9 +284,27 @@ function UserAccountStatusNotice({ status }: { status?: DemoAccountStatus }) {
   return <div className="account-demo-status" role="status">{t("accountStatus.notice", { status: t(`accountStatus.${status}`) })}</div>;
 }
 
-function AcademicPage({ go, showToast }: { go: (path: string) => void; showToast: (message: string) => void }) {
+function AcademicPage({ go, showToast, locationSearch }: { go: (path: string) => void; showToast: (message: string) => void; locationSearch: string }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState("all");
+  const selectedCourseKey = new URLSearchParams(locationSearch).get("course");
+  const selectedCourse = courses.find((course) => course.titleKey === selectedCourseKey);
+  if (selectedCourse) {
+    return <div className="page-stack">
+      <button className="text-button" onClick={() => go("/academic")}><ChevronLeft size={15} /> {t("browseCourses")}</button>
+      <section className="panel course-lesson-panel">
+        <span className="eyebrow">{t(selectedCourse.categoryKey)} · {t("withMentor", { mentor: selectedCourse.mentor })}</span>
+        <h2>{t(selectedCourse.titleKey)}</h2>
+        <p>{t(selectedCourse.descriptionKey)}</p>
+        <div className="course-lesson-title"><span>{t("currentLesson")}</span><h3>{t(selectedCourse.nextLessonKey)}</h3></div>
+        <div className="course-lesson-progress">
+          <div className="progress-track" role="progressbar" aria-label={t("courseProgress", { course: t(selectedCourse.titleKey) })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={selectedCourse.progress}><span style={{ width: `${selectedCourse.progress}%` }} /></div>
+          <strong>{t("courseProgressLabel", { progress: formatNumber(selectedCourse.progress) })}</strong>
+        </div>
+      </section>
+    </div>;
+  }
+  const activeCourses = courses.filter((course) => course.progress > 0);
   const tabs = [
     { id: "all", label: t("academicCoursesAll") },
     { id: "courses", label: t("courses") },
@@ -285,15 +313,23 @@ function AcademicPage({ go, showToast }: { go: (path: string) => void; showToast
     { id: "mentorship", label: t("mentorship") },
   ];
   return <div className="page-stack">
+    <section className="panel learning-panel academic-continue-panel">
+      <SectionHeading eyebrow={t("pickUpLearning")} title={t("continueLearning")} />
+      {activeCourses.length ? <div className="course-list">{activeCourses.map((course) => <div className="course-row" key={course.titleKey}>
+        <div className={`course-icon course-${course.color}`}><BookOpen size={19} /></div><div className="course-info"><strong>{t(course.titleKey)}</strong><small>{t("currentLesson")}: {t(course.nextLessonKey)}</small><div className="progress-track" role="progressbar" aria-label={t("courseProgress", { course: t(course.titleKey) })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={course.progress}><span style={{ width: `${course.progress}%` }} /></div></div><b className="progress-label">{formatNumber(course.progress)}%</b><button className="button button-outline" onClick={() => go(`/academic?course=${encodeURIComponent(course.titleKey)}`)}>{t("continueLearning")} <ArrowRight size={15} /></button>
+      </div>)}</div> : <div className="empty-learning-state"><p>{t("noActiveCourses")}</p><button className="text-button" onClick={() => setTab("all")}>{t("browseCourses")} <ArrowRight size={15} /></button></div>}
+    </section>
     <div className="feature-banner academic-banner"><div><span className="welcome-kicker"><GraduationCap size={15} /> {t("learnAtYourPace")}</span><h2>{t("knowledgeOpensDoors")}</h2><p>{t("academicBannerDescription")}</p><button className="button button-gold" onClick={() => showToast(t("learningPlanReady"))}>{t("exploreLearningPaths")} <ArrowRight size={16} /></button></div><div className="banner-stats"><strong>24</strong><span>{t("learningPaths")}</span><strong>36</strong><span>{t("expertMentors")}</span></div></div>
     <div className="tab-row">{tabs.map((item) => <button key={item.id} className={tab === item.id ? "tab-active" : ""} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
-    <div className="course-catalog">{courses.filter((course) => tab === "all" || tab === "courses" || course.categoryId === tab).map((course, index) => <article className="catalog-card" key={course.titleKey}><div className={`catalog-art catalog-art-${index + 1}`}><span>{t(course.categoryKey).toUpperCase()}</span><BookOpen size={30} /></div><div className="catalog-card-body"><span className="eyebrow">{t(course.categoryKey)} · {t("lessonsCount", { count: 6, formattedCount: formatNumber(6) })}</span><h3>{t(course.titleKey)}</h3><p>{t(course.descriptionKey)}</p><div className="catalog-meta"><span className="avatar avatar-lilac">{course.mentor[0]}</span><span>{course.mentor}</span><span className="meta-spacer" /><span><Clock3 size={14} /> {t("courseDuration")}</span></div><button className="button button-outline full-width" onClick={() => showToast(t("openCourse", { title: t(course.titleKey) }))}>{course.progress > 0 ? t("continueLearning") : t("getStarted")} <ArrowRight size={15} /></button></div></article>)}</div>
+    <div className="course-catalog">{courses.filter((course) => tab === "all" || tab === "courses" || course.categoryId === tab).map((course, index) => <article className="catalog-card" key={course.titleKey}><div className={`catalog-art catalog-art-${index + 1}`}><span>{t(course.categoryKey).toUpperCase()}</span><BookOpen size={30} /></div><div className="catalog-card-body"><span className="eyebrow">{t(course.categoryKey)} · {t("lessonsCount", { count: 6, formattedCount: formatNumber(6) })}</span><h3>{t(course.titleKey)}</h3><p>{t(course.descriptionKey)}</p><div className="catalog-meta"><span className="avatar avatar-lilac">{course.mentor[0]}</span><span>{course.mentor}</span><span className="meta-spacer" /><span><Clock3 size={14} /> {t("courseDuration")}</span></div><button className="button button-outline full-width" onClick={() => go(`/academic?course=${encodeURIComponent(course.titleKey)}`)}>{course.progress > 0 ? t("continueLearning") : t("getStarted")} <ArrowRight size={15} /></button></div></article>)}</div>
     <section className="panel mentor-callout"><span className="mentor-callout-icon"><HeartHandshake size={21} /></span><div><span className="eyebrow">{t("personalizedSupport")}</span><h3>{t("learningTogetherTitle")}</h3><p>{t("learningTogetherDesc")}</p></div><button className="button button-primary" onClick={() => go("/students")}>{t("findMentor")} <ArrowRight size={15} /></button></section>
   </div>;
 }
 
 function ProtectPage({ openModal, showToast }: { openModal: () => void; showToast: (message: string) => void }) {
   const { t } = useTranslation();
+  const [sosConfirmationOpen, setSosConfirmationOpen] = useState(false);
+  const [sosDemoActivated, setSosDemoActivated] = useState(false);
   const supportOptions = [
     { title: t("talkSupport"), desc: t("talkSupportDesc"), icon: MessageCircle, label: t("exploreSupport") },
     { title: t("knowRights"), desc: t("knowRightsDesc"), icon: FileText, label: t("readGuide") },
@@ -305,13 +341,51 @@ function ProtectPage({ openModal, showToast }: { openModal: () => void; showToas
     <SectionHeading eyebrow={t("supportNearYou")} title={t("support")} />
     <div className="support-options">{supportOptions.map(({ title, desc, icon: Icon, label }) => <article className="panel support-option" key={title}><span className="support-option-icon"><Icon size={21} /></span><h3>{title}</h3><p>{desc}</p><button className="text-button" onClick={openModal}>{label} <ArrowRight size={15} /></button></article>)}</div>
     <section className="panel case-tracker"><SectionHeading eyebrow={t("demoTracking")} title={t("supportPathways")} /><p>{t("demoCaseNotice")}</p><div className="case-row"><span className="case-status-icon"><HeartHandshake size={18} /></span><div><strong>SH-DEMO-014 · {t("trustedReferral")}</strong><small>{t("referralShared")} · Dec 16, 2026</small></div><span className="status-pill status-approved">{t("referralShared")}</span><button className="text-button" onClick={() => showToast(t("demoCaseNotice"))}>{t("viewPathway")} <ArrowRight size={14} /></button></div><div className="case-row"><span className="case-status-icon"><Clock3 size={18} /></span><div><strong>SH-DEMO-009 · {t("wellbeingSupport")}</strong><small>{t("followUp")} {t("available")} · Dec 10, 2026</small></div><span className="status-pill status-review">{t("followUp")}</span><button className="text-button" onClick={() => showToast(t("demoCaseNotice"))}>{t("viewPathway")} <ArrowRight size={14} /></button></div></section>
-    <section className="emergency-card"><div><span className="eyebrow">{t("immediateDanger")}</span><h3>{t("emergencyTitle")}</h3><p>{t("emergencyNotice")}</p></div><div className="emergency-mark"><HeartHandshake size={30} /></div></section>
+    <section className="sos-panel" aria-labelledby="sos-heading">
+      <div className="sos-panel-copy">
+        <span className="eyebrow">{t("immediateDanger")}</span>
+        <h3 id="sos-heading">{t("sosEmergencyAlert")}</h3>
+        <p>{t("emergencyNotice")}</p>
+        <p className="sos-demo-label"><ShieldAlert size={15} /> {t("sosDemoNotice")}</p>
+        <button className="button sos-button" onClick={() => setSosConfirmationOpen(true)}><Siren size={18} /> {t("sosEmergencyAlert")}</button>
+        {sosDemoActivated && <p className="sos-activated-message" role="status">{t("sosDemoActivated")}</p>}
+      </div>
+      <div className="sos-contacts">
+        <h4>{t("sosContactsHeading")}</h4>
+        <div><strong>{t("sosLocalEmergencyContact")}</strong><p>{t("sosLocalEmergencyGuidance")}</p></div>
+        <div><strong>{t("sosTrustedContact")}</strong><p>{t("sosTrustedContactGuidance")}</p></div>
+        <small>{t("sosContactUnavailable")}</small>
+      </div>
+    </section>
+    {sosConfirmationOpen && <div className="modal-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) setSosConfirmationOpen(false);
+    }}>
+      <section className="modal-card sos-confirmation" role="dialog" aria-modal="true" aria-labelledby="sos-confirmation-title" aria-describedby="sos-confirmation-message">
+        <div className="modal-heading"><div><span className="eyebrow">{t("sosDemoNotice")}</span><h2 id="sos-confirmation-title">{t("sosConfirmationTitle")}</h2></div><button className="icon-button" aria-label={t("close")} onClick={() => setSosConfirmationOpen(false)}><X size={18} /></button></div>
+        <p id="sos-confirmation-message">{t("sosConfirmationMessage")}</p>
+        <div className="sos-confirmation-actions"><button className="button button-outline" onClick={() => setSosConfirmationOpen(false)}>{t("cancel")}</button><button className="button sos-button" onClick={() => {
+          setSosDemoActivated(true);
+          setSosConfirmationOpen(false);
+        }}><Siren size={16} /> {t("sosConfirmAction")}</button></div>
+      </section>
+    </div>}
   </div>;
 }
 
-type OpportunityItem = (typeof opportunities)[number] | (DemoScholarship & { typeId: "scholarship"; typeKey: string });
+type DemoOpportunityCategoryId = Lowercase<DemoOpportunityCategory>;
+type OpportunityItem = (typeof opportunities)[number] | (DemoScholarship & { typeId: DemoOpportunityCategoryId; typeKey: string });
 
-function OpportunitiesPage({ search, filter, setFilter, items, saved, toggleSaved, showToast }: { search: string; filter: string; setFilter: (filter: string) => void; items: OpportunityItem[]; saved: string[]; toggleSaved: (title: string) => void; showToast: (message: string) => void }) {
+function getSafeExternalUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || !url.hostname || url.username || url.password) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function OpportunitiesPage({ search, filter, setFilter, items, saved, toggleSaved }: { search: string; filter: string; setFilter: (filter: string) => void; items: OpportunityItem[]; saved: string[]; toggleSaved: (title: string) => void }) {
   const { t } = useTranslation();
   const filters = [
     { id: "all", label: t("all") },
@@ -331,18 +405,20 @@ function OpportunitiesPage({ search, filter, setFilter, items, saved, toggleSave
       const location = isPublishedScholarship ? item.country : t(item.locationKey);
       const deadline = formatDate(isPublishedScholarship ? new Date(`${item.deadline}T12:00:00`) : item.deadline, { month: "short", day: "numeric", year: "numeric" });
       const isSaved = saved.includes(titleId);
-      return <article className="opportunity-row" key={titleId}><span className={`opportunity-logo logo-${index % 4}`}>{isPublishedScholarship && item.imageDataUrl ? <img className="opportunity-custom-image" src={item.imageDataUrl} alt="" /> : <OpportunityIcon type={item.typeId} />}</span><div className="opportunity-main"><span className="tag">{t(item.typeKey)}</span><h3>{title}</h3><p>{location} <span>·</span> {item.organization}</p>{isPublishedScholarship && <UserScholarshipDetails scholarship={item} />}</div><div className="deadline"><small>{t("deadline")}</small><strong>{deadline}</strong></div><button className={`bookmark-button ${isSaved ? "bookmark-saved" : ""}`} aria-label={t("saveOpportunityNamed", { title })} onClick={() => toggleSaved(titleId)}><Bookmark size={18} fill={isSaved ? "currentColor" : "none"} /></button>{isPublishedScholarship ? <a className="button button-primary" href={item.applicationUrl} target="_blank" rel="noreferrer">{t("applyNow")} <ArrowRight size={15} /></a> : <button className="button button-primary" onClick={() => showToast(t("applicationDetailsOpened", { title }))}>{t("applyNow")} <ArrowRight size={15} /></button>}</article>;
+      const applicationUrl = isPublishedScholarship ? getSafeExternalUrl(item.applicationUrl) : null;
+      return <article className="opportunity-row" key={titleId}><span className={`opportunity-logo logo-${index % 4}`}>{isPublishedScholarship && item.imageDataUrl ? <img className="opportunity-custom-image" src={item.imageDataUrl} alt="" /> : <OpportunityIcon type={item.typeId} />}</span><div className="opportunity-main"><span className="tag">{t(item.typeKey)}</span><h3>{title}</h3><p>{location} <span>·</span> {item.organization}</p>{isPublishedScholarship && <UserScholarshipDetails scholarship={item} />}</div><div className="deadline"><small>{t("deadline")}</small><strong>{deadline}</strong></div><button className={`bookmark-button ${isSaved ? "bookmark-saved" : ""}`} aria-label={t("saveOpportunityNamed", { title })} onClick={() => toggleSaved(titleId)}><Bookmark size={18} fill={isSaved ? "currentColor" : "none"} /></button>{applicationUrl ? <a className="button button-primary" href={applicationUrl} target="_blank" rel="noopener noreferrer">{t("applyNow")} <ArrowRight size={15} /></a> : <span className="application-link-unavailable" role="note">{t("applicationLinkUnavailable")}</span>}</article>;
     })}</div> : <div className="empty-state"><Search size={28} /><h3>{t("noResults")}</h3></div>}
   </div>;
 }
 
 function UserScholarshipDetails({ scholarship }: { scholarship: DemoScholarship }) {
   const { t } = useTranslation("user");
+  const officialUrl = getSafeExternalUrl(scholarship.officialUrl);
   return <details className="user-scholarship-details">
     <summary>{t("scholarship.details")}</summary>
     <div><p><strong>{t("scholarship.description")}:</strong> {scholarship.description}</p><p><strong>{t("scholarship.eligibility")}:</strong> {scholarship.eligibility}</p>
       <dl><div><dt>{t("scholarship.studyLevel")}</dt><dd>{t(`scholarship.${scholarship.studyLevel === "Undergraduate" ? "undergraduate" : scholarship.studyLevel === "Masters" ? "masters" : "phd"}`)}</dd></div><div><dt>{t("scholarship.field")}</dt><dd>{scholarship.fieldOfStudy}</dd></div><div><dt>{t("scholarship.funding")}</dt><dd>{t(`scholarship.${scholarship.fundingType.toLowerCase()}`)}</dd></div><div><dt>{t("scholarship.opening")}</dt><dd>{formatDate(new Date(`${scholarship.openingDate}T12:00:00`), { month: "short", day: "numeric", year: "numeric" })}</dd></div></dl>
-      <a href={scholarship.officialUrl} target="_blank" rel="noreferrer">{t("scholarship.officialWebsite")} <ArrowRight size={13} /></a>
+      {officialUrl && <a href={officialUrl} target="_blank" rel="noopener noreferrer">{t("scholarship.officialWebsite")} <ArrowRight size={13} /></a>}
     </div>
   </details>;
 }
@@ -457,6 +533,8 @@ function AuthPage({ mode, application, onSignedIn, go }: { mode: "signin" | "sig
   const role: AppRole = mode === "signup" ? "user" : application;
   const [errorKey, setErrorKey] = useState("");
   const [busy, setBusy] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
   const signUp = mode === "signup";
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -465,6 +543,7 @@ function AuthPage({ mode, application, onSignedIn, go }: { mode: "signin" | "sig
     const email = String(formData.get("email") || "");
     const name = String(formData.get("name") || "");
     const password = String(formData.get("password") || "");
+    const confirmPassword = String(formData.get("confirmPassword") || "");
     if (signUp && !name.trim()) {
       setErrorKey("nameRequiredError");
       return;
@@ -477,13 +556,18 @@ function AuthPage({ mode, application, onSignedIn, go }: { mode: "signin" | "sig
       setErrorKey("passwordRequiredError");
       return;
     }
+    if (signUp && password !== confirmPassword) {
+      setErrorKey("passwordMismatchError");
+      return;
+    }
     setBusy(true);
     window.setTimeout(() => onSignedIn(role, email, name), 250);
   };
   return <div className="auth-page"><div className="auth-visual"><SafeherLogo className="auth-brand" onClick={() => go("/")} /><div className="auth-visual-content"><span className="welcome-kicker">{t("authWelcomeKicker")}</span><h1>{t("authHeadline")}<br /><em>{t("authHeadlineEmphasis")}</em></h1><p>{t("slogan")}</p></div><div className="auth-visual-bottom"><span>{t("ethiopiaYear")}</span><span>{t("togetherCounter")}</span></div><div className="auth-deco-circle" /></div><div className="auth-main"><LanguagePicker /><div className="auth-form-wrap"><button className="back-link" onClick={() => go("/") }><ChevronLeft size={16} /> {t("backToSafeher")}</button><span className="eyebrow">{signUp ? t("authSignupEyebrow") : t("authSigninEyebrow")}</span><h2>{signUp ? t("createAccount") : t("welcomeBack")}</h2><p className="auth-subtitle">{signUp ? t("accountSub") : t("signInSub")}</p><form onSubmit={submit} noValidate className="auth-form">
         {signUp && <label>{t("fullName")}<input name="name" required placeholder={t("nameExample")} autoComplete="name" /></label>}
         <label>{t("email")}<input type="email" name="email" required placeholder="you@example.org" autoComplete="email" defaultValue={signUp ? "" : "abeba@example.org"} /></label>
-        <label>{t("password")}<input type="password" name="password" minLength={8} required placeholder={t("passwordHint")} autoComplete={signUp ? "new-password" : "current-password"} /></label>
+        <label>{t("password")}<span className="password-input-wrap"><input type={passwordVisible ? "text" : "password"} name="password" minLength={8} required placeholder={t("passwordHint")} autoComplete={signUp ? "new-password" : "current-password"} /><button type="button" className="password-visibility-toggle" aria-label={passwordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button></span></label>
+        {signUp && <label>{t("confirmPassword")}<span className="password-input-wrap"><input type={confirmPasswordVisible ? "text" : "password"} name="confirmPassword" minLength={8} required placeholder={t("passwordHint")} autoComplete="new-password" /><button type="button" className="password-visibility-toggle" aria-label={confirmPasswordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={confirmPasswordVisible} onClick={() => setConfirmPasswordVisible((visible) => !visible)}>{confirmPasswordVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button></span></label>}
         <label>{t("role")}<span className="select-wrap"><select value={role} disabled><option value={role}>{role === "user" ? t("roleUser") : t(role)}</option></select><ChevronDown size={15} /></span></label>
         {errorKey && <p className="form-error" role="alert">{t(errorKey)}</p>}
         <button className="button button-primary auth-submit" type="submit" disabled={busy}>{busy ? t("oneMoment") : signUp ? t("createAccount") : t("signIn")} <ArrowRight size={16} /></button>

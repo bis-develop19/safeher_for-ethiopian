@@ -1,9 +1,11 @@
 export type DemoAccountRole = "user" | "mentor";
 export type DemoAccountStatus = "active" | "inactive" | "pending" | "suspended";
 export type DemoScholarshipStatus = "draft" | "published";
+export type DemoOpportunityCategory = "Scholarship" | "Fellowship" | "Internship" | "Employment" | "Other";
 
 export interface DemoScholarship {
   id: string;
+  category: DemoOpportunityCategory;
   title: string;
   organization: string;
   description: string;

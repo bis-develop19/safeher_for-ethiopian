@@ -51,8 +51,12 @@ export function DashboardPillarCard({ pillar, index, go }: {
 
 export function CourseProgressList({ go }: { go: (path: string) => void }) {
   const { t } = useTranslation();
-  return <div className="course-list">{courses.slice(0, 2).map((course) => <div className="course-row" key={course.titleKey}>
-    <div className={`course-icon course-${course.color}`}><BookOpen size={19} /></div><div className="course-info"><strong>{t(course.titleKey)}</strong><small>{t(course.categoryKey)} · {t("withMentor", { mentor: course.mentor })}</small><div className="progress-track"><span style={{ width: `${course.progress}%` }} /></div></div><b className="progress-label">{formatNumber(course.progress)}%</b><button className="round-arrow" aria-label={t("continueCourse", { course: t(course.titleKey) })} onClick={() => go("/academic")}><ArrowRight size={16} /></button>
+  const activeCourses = courses.filter((course) => course.progress > 0).slice(0, 2);
+  if (!activeCourses.length) {
+    return <div className="empty-learning-state"><p>{t("noActiveCourses")}</p><button className="text-button" onClick={() => go("/academic")}>{t("browseCourses")} <ArrowRight size={15} /></button></div>;
+  }
+  return <div className="course-list">{activeCourses.map((course) => <div className="course-row" key={course.titleKey}>
+    <div className={`course-icon course-${course.color}`}><BookOpen size={19} /></div><div className="course-info"><strong>{t(course.titleKey)}</strong><small>{t(course.categoryKey)} · {t("withMentor", { mentor: course.mentor })}</small><div className="progress-track" role="progressbar" aria-label={t("courseProgress", { course: t(course.titleKey) })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={course.progress}><span style={{ width: `${course.progress}%` }} /></div></div><b className="progress-label">{formatNumber(course.progress)}%</b><button className="round-arrow" aria-label={t("continueCourse", { course: t(course.titleKey) })} onClick={() => go(`/academic?course=${encodeURIComponent(course.titleKey)}`)}><ArrowRight size={16} /></button>
   </div>)}</div>;
 }
 

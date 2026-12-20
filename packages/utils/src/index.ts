@@ -11,6 +11,7 @@ export type {
   DemoAccount,
   DemoAccountRole,
   DemoAccountStatus,
+  DemoOpportunityCategory,
   DemoScholarship,
   DemoScholarshipStatus,
   SafeherDemoState,

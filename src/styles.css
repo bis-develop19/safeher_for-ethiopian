@@ -768,6 +768,64 @@ tbody tr:last-child td { border-bottom: 0; }
 .landing-page .landing-proof { color: #c3ceda; }
 .landing-page .landing-proof b { color: #fff; font-weight: 650; }
 .landing-page .proof-avatars i { background: #e6be45; }
+
+.app-shell .brand-lockup small, .app-shell .workspace-switch small, .app-shell .workspace-switch > svg,
+.app-shell .nav-caption, .app-shell .sidebar-legal { color: #64748b; }
+.app-shell .nav-item { color: #43536b; }
+.app-shell .nav-active { color: #6d5718; }
+.app-shell .sidebar-quote { color: #70591a; }
+.app-shell .sidebar-quote p { color: #4c4a42; }
+.app-shell .sidebar-quote small { color: #655f4e; }
+.app-shell .breadcrumb { color: #64748b; }
+.app-shell .searchbox { color: #53637a; }
+.app-shell .searchbox input { color: #34445d; }
+.app-shell .searchbox input::placeholder { color: #64748b; opacity: 1; }
+.app-shell .searchbox kbd { color: #53637a; }
+.app-shell .icon-button, .app-shell .language-button { color: #43536b; }
+.app-shell .profile-chip { color: #53637a; }
+.app-shell .eyebrow { color: #79631e; }
+.app-shell .text-button { color: #70591a; }
+.app-shell .stat-copy small { color: #53637a; }
+.app-shell .stat-copy > span { color: #64748b; }
+.app-shell .section-heading h2 { color: #233148; }
+.app-shell .pillar-card p, .app-shell .course-info > small, .app-shell .progress-label,
+.app-shell .extension-card small, .app-shell .opportunity-feature p, .app-shell .catalog-card-body p,
+.app-shell .catalog-meta, .app-shell .mentor-callout p, .app-shell .student-info small,
+.app-shell .student-progress small, .app-shell .session-row > div > small, .app-shell .session-time,
+.app-shell .mentor-resource-panel p, .app-shell .admin-quick-actions button { color: #53637a; }
+.app-shell .support-panel > p, .app-shell .support-lock, .app-shell .support-option p,
+.app-shell .search-status, .app-shell .opportunity-main p { color: #53637a; }
+.app-shell .filter-pills { color: #53637a; }
+.app-shell .filter-pills button, .app-shell .tab-row button { color: #53637a; }
+.app-shell .result-count, .app-shell .deadline small, .app-shell .case-tracker > p,
+.app-shell .case-row small, .app-shell .user-scholarship-details, .app-shell .user-scholarship-details dt { color: #53637a; }
+.app-shell .user-scholarship-details { font-size: 10px; }
+.app-shell .user-scholarship-details dt { font-size: 9px; }
+.app-shell .user-scholarship-details dd { color: #34445d; }
+.app-shell .user-scholarship-details a, .app-shell .user-scholarship-details summary { color: #70591a; }
+.app-shell .mentor-welcome p, .app-shell .admin-welcome p, .app-shell .feature-banner p,
+.app-shell .protect-hero p { color: #e0e7ef; }
+.app-shell .admin-chart-grid .select-button, .app-shell .chart-legend,
+.app-shell .chart-footnote, .app-shell .bar-group small, .app-shell .program-item small,
+.app-shell .program-item b { color: #53637a; }
+.app-shell .table-subtext { color: #53637a; }
+.app-shell th { color: #53637a; font-size: 9px; }
+.app-shell td { color: #43536b; font-size: 9px; }
+.app-shell .status-review { color: #745a12; }
+.app-shell .status-progress { color: #405d80; }
+.app-shell .admin-quick-actions button span { color: #34445d; }
+.app-shell .empty-state { color: #53637a; }
+.app-shell .admin-module-intro p { color: #53637a; }
+
+@media (max-width: 420px) {
+  .app-shell .topbar-actions { gap: 3px; }
+  .app-shell .topbar-actions .profile-chip { display: none; }
+  .app-shell .breadcrumb strong { max-width: 82px; }
+}
+@media (max-width: 360px) {
+  .app-shell .topbar-brand strong { display: none; }
+  .app-shell .breadcrumb strong { max-width: 62px; }
+}
 .landing-page .proof-avatars i:nth-child(4) { background: #f7e7ce; }
 .landing-page .landing-art { z-index: 1; }
 .landing-page .landing-glow { border: 1px solid rgba(230,190,69,.28); background: radial-gradient(circle, rgba(230,190,69,.28), rgba(212,175,55,.04) 69%); }
@@ -823,6 +881,61 @@ tbody tr:last-child td { border-bottom: 0; }
 .landing-page .landing-footer-brand small { margin-top: 3px; color: #e9d99d; font-size: 7px; letter-spacing: .12em; font-weight: 700; }
 .landing-page .landing-footer-slogan { color: #e2d5a5; text-align: center; }
 .landing-page .landing-footer > span:last-child button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 0; border: 0; background: transparent; color: #f0d56f; font-size: 10px; }
+
+.app-shell .page-heading h1, .app-shell .section-heading h2 { font-weight: 650; }
+.app-shell .pillar-card h3, .app-shell .course-info > strong, .app-shell .catalog-card-body h3,
+.app-shell .opportunity-feature h3, .app-shell .support-option h3 { color: #293a52; font-weight: 650; }
+.app-shell .catalog-card-body p, .app-shell .course-info > small, .app-shell .catalog-meta,
+.app-shell .pillar-card p, .app-shell .extension-card small, .app-shell .support-option p { font-size: 9px; }
+.app-shell th { font-weight: 700; }
+
+.password-input-wrap { position: relative; display: block; }
+.auth-form .password-input-wrap input { padding-right: 42px; }
+.password-visibility-toggle { position: absolute; top: 50%; right: 7px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #43536b; transform: translateY(-50%); }
+.password-visibility-toggle:hover { background: #f3f5f8; }
+
+.empty-learning-state { padding: 13px 0 2px; color: #43536b; }
+.empty-learning-state p { margin: 0 0 9px; color: #43536b; font-size: 10px; line-height: 1.55; }
+.academic-continue-panel .course-row > .button { flex: 0 0 auto; }
+.course-lesson-panel h2 { margin: 7px 0; color: #233148; font-family: Georgia, serif; font-size: 25px; font-weight: 650; }
+.course-lesson-panel > p { color: #43536b; font-size: 12px; line-height: 1.65; }
+.course-lesson-title { margin: 22px 0 16px; padding: 16px; border-left: 3px solid var(--gold); border-radius: 0 8px 8px 0; background: #fbf8ee; }
+.course-lesson-title > span { color: #53637a; font-size: 10px; font-weight: 650; }
+.course-lesson-title h3 { margin: 6px 0 0; color: #293a52; font-family: Georgia, serif; font-size: 18px; font-weight: 650; }
+.course-lesson-progress { display: flex; align-items: center; gap: 12px; }
+.course-lesson-progress .progress-track { flex: 1; height: 7px; }
+.course-lesson-progress strong { flex: 0 0 auto; color: #34445d; font-size: 10px; }
+
+.sos-panel { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(240px, .85fr); gap: 24px; padding: 22px; border: 1px solid #e8c5c6; border-radius: 12px; background: #fff8f8; }
+.sos-panel-copy h3 { margin: 6px 0; color: #792d35; font-family: Georgia, serif; font-size: 21px; font-weight: 700; }
+.sos-panel-copy > p { margin: 0 0 11px; color: #4b3b40; font-size: 10px; line-height: 1.6; }
+.sos-panel-copy .sos-demo-label { display: flex; align-items: flex-start; gap: 7px; color: #6b4146; }
+.sos-demo-label svg { flex: 0 0 auto; }
+.sos-button { min-height: 42px; padding: 0 17px; background: #9c2631; color: #fff; font-size: 12px; font-weight: 750; }
+.sos-button:hover { background: #7f1f29; box-shadow: 0 5px 14px rgba(127,31,41,.2); }
+.sos-activated-message { margin: 12px 0 0 !important; color: #245c3b !important; font-weight: 650; }
+.sos-contacts { padding: 15px; border: 1px solid #eadfe0; border-radius: 9px; background: #fff; }
+.sos-contacts h4 { margin: 0 0 12px; color: #293a52; font-size: 13px; font-weight: 700; }
+.sos-contacts > div + div { margin-top: 12px; padding-top: 12px; border-top: 1px solid #edf0f4; }
+.sos-contacts strong { color: #34445d; font-size: 10px; }
+.sos-contacts p { margin: 4px 0 0; color: #53637a; font-size: 9px; line-height: 1.55; }
+.sos-contacts > small { display: block; margin-top: 12px; color: #53637a; font-size: 9px; line-height: 1.5; }
+.sos-confirmation { width: min(460px, 100%); }
+.sos-confirmation > p { margin: 17px 0; color: #43536b; font-size: 12px; line-height: 1.65; }
+.sos-confirmation-actions { display: flex; justify-content: flex-end; gap: 9px; }
+.application-link-unavailable { max-width: 190px; color: #53637a; font-size: 9px; font-weight: 600; line-height: 1.4; }
+
+@media (max-width: 680px) {
+  .sos-panel { grid-template-columns: 1fr; gap: 16px; padding: 16px; }
+  .sos-panel-copy h3 { font-size: 19px; }
+  .sos-confirmation-actions { align-items: stretch; flex-direction: column-reverse; }
+  .sos-confirmation-actions .button { width: 100%; }
+  .academic-continue-panel .course-row { align-items: flex-start; flex-wrap: wrap; }
+  .academic-continue-panel .course-info { min-width: calc(100% - 60px); }
+  .academic-continue-panel .course-row > .button { width: 100%; }
+  .course-lesson-progress { align-items: flex-start; flex-direction: column; }
+  .course-lesson-progress .progress-track { width: 100%; flex: auto; }
+}
 
 @media (max-width: 900px) {
   .landing-page .landing-pillar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

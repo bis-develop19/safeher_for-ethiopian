@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowUpRight, BriefcaseBusiness, CalendarDays, Check, ExternalLink, FileImage,
+  ArrowUpRight, BriefcaseBusiness, CalendarDays, Check, Eye, EyeOff, ExternalLink, FileImage,
   Globe2, Mail, Pencil, Plus, Search, Trash2, X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,7 @@ type ScholarshipDraft = Omit<DemoScholarship, "id" | "status" | "createdAt" | "u
 
 const blankDraft = (): ScholarshipDraft => ({
   title: "",
+  category: "Scholarship",
   organization: "",
   description: "",
   eligibility: "",
@@ -46,9 +47,15 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
   const [draft, setDraft] = useState<ScholarshipDraft>(blankDraft);
   const [editingId, setEditingId] = useState("");
   const [preview, setPreview] = useState<DemoScholarship | null>(null);
+  const [details, setDetails] = useState<DemoScholarship | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DemoScholarship | null>(null);
+  const [unpublishTarget, setUnpublishTarget] = useState<DemoScholarship | null>(null);
+  const [confirmDraftSave, setConfirmDraftSave] = useState(false);
   const [query, setQuery] = useState(searchTerm);
   const [filter, setFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [organizationFilter, setOrganizationFilter] = useState("");
+  const [deadlineFilter, setDeadlineFilter] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
 
   useEffect(() => {
@@ -66,8 +73,11 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
   const visibleScholarships = useMemo(() => scholarships.filter((item) => {
     const status = scholarshipStatus(item);
     const matchesText = `${item.title} ${item.organization} ${item.country} ${item.fieldOfStudy}`.toLowerCase().includes(query.toLowerCase());
-    return matchesText && (filter === "all" || status === filter);
-  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [filter, query, scholarships]);
+    const matchesOrganization = item.organization.toLowerCase().includes(organizationFilter.toLowerCase());
+    const matchesCategory = categoryFilter === "all" || (item.category || "Scholarship") === categoryFilter;
+    const matchesDeadline = !deadlineFilter || item.deadline === deadlineFilter;
+    return matchesText && matchesOrganization && matchesCategory && matchesDeadline && (filter === "all" || status === filter);
+  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [categoryFilter, deadlineFilter, filter, organizationFilter, query, scholarships]);
 
   const updateDraft = (key: keyof ScholarshipDraft, value: string) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -84,7 +94,7 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
     void status;
     void createdAt;
     void updatedAt;
-    setDraft(fields);
+    setDraft({ ...fields, category: scholarship.category || "Scholarship" });
     setEditingId(id);
     setEditorOpen(true);
   };
@@ -94,6 +104,7 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
     const original = scholarships.find((item) => item.id === editingId);
     return {
       ...draft,
+      category: draft.category || "Scholarship",
       id: original?.id || makeId(),
       status,
       createdAt: original?.createdAt || now,
@@ -112,15 +123,26 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
     setScholarships(next.scholarships);
   };
 
+  const commitDraft = () => {
+    const original = scholarships.find((item) => item.id === editingId);
+    saveRecord(makeRecord("draft"));
+    setEditorOpen(false);
+    setConfirmDraftSave(false);
+    showToast(t("scholarships.saved"));
+    if (original?.status === "published") setDetails(null);
+  };
+
   const saveDraft = () => {
     if (!draft.title.trim() || !draft.organization.trim()) {
       formRef.current?.reportValidity();
       return;
     }
     const original = scholarships.find((item) => item.id === editingId);
-    saveRecord(makeRecord(original?.status === "published" ? "published" : "draft"));
-    setEditorOpen(false);
-    showToast(t("scholarships.saved"));
+    if (original?.status === "published") {
+      setConfirmDraftSave(true);
+      return;
+    }
+    commitDraft();
   };
 
   const validateForPublish = (): boolean => {
@@ -178,6 +200,14 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
     setDeleteTarget(null);
   };
 
+  const unpublishScholarship = () => {
+    if (!unpublishTarget) return;
+    saveRecord({ ...unpublishTarget, status: "draft", updatedAt: new Date().toISOString() });
+    setUnpublishTarget(null);
+    setDetails(null);
+    showToast(t("scholarships.unpublishedToast"));
+  };
+
   const uploadImage = (file?: File) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
@@ -217,8 +247,16 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
 
     <section className="panel admin-module-panel">
       <div className="admin-module-toolbar">
-        <label className="admin-module-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("common.search")} /></label>
-        <label className="admin-module-filter"><span>{t("common.filter")}</span>
+        <label className="admin-module-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("scholarships.searchAll")} /></label>
+        <label className="admin-module-filter"><span>{t("scholarships.category")}</span>
+          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+            <option value="all">{t("common.all")}</option>
+            <option value="Scholarship">{t("categoryScholarship")}</option><option value="Fellowship">{t("categoryFellowship")}</option>
+            <option value="Internship">{t("categoryInternship")}</option><option value="Employment">{t("categoryEmployment")}</option><option value="Other">{t("scholarships.other")}</option>
+          </select>
+        </label>
+        <label className="admin-module-filter"><span>{t("scholarships.organization")}</span><input className="admin-inline-filter" value={organizationFilter} onChange={(event) => setOrganizationFilter(event.target.value)} placeholder={t("scholarships.organizationSearch")} /></label>
+        <label className="admin-module-filter"><span>{t("common.status")}</span>
           <select value={filter} onChange={(event) => setFilter(event.target.value)}>
             <option value="all">{t("common.all")}</option>
             <option value="published">{t("scholarships.published")}</option>
@@ -226,6 +264,7 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
             <option value="expired">{t("scholarships.expired")}</option>
           </select>
         </label>
+        <label className="admin-module-filter"><span>{t("scholarships.deadline")}</span><input className="admin-inline-filter admin-date-filter" type="date" value={deadlineFilter} onChange={(event) => setDeadlineFilter(event.target.value)} /></label>
         <strong className="admin-result-count">{visibleScholarships.length}</strong>
       </div>
       {visibleScholarships.length ? <div className="admin-scholarship-grid">
@@ -233,12 +272,14 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
           <div className="admin-scholarship-image">{item.imageDataUrl ? <img src={item.imageDataUrl} alt="" /> : <BriefcaseBusiness size={26} />}</div>
           <div className="admin-scholarship-card-body">
             <div className="admin-scholarship-card-heading"><span className={`admin-status-badge status-${scholarshipStatus(item)}`}>{statusLabel(item)}</span><div className="admin-row-actions">
+              <button className="admin-icon-action" aria-label={`${t("scholarships.details")} ${item.title}`} onClick={() => setDetails(item)}><Eye size={15} /></button>
               <button className="admin-icon-action" aria-label={`${t("common.edit")} ${item.title}`} onClick={() => startEdit(item)}><Pencil size={15} /></button>
+              {item.status === "published" && <button className="admin-icon-action" aria-label={`${t("scholarships.unpublish")} ${item.title}`} onClick={() => setUnpublishTarget(item)}><EyeOff size={15} /></button>}
               <button className="admin-icon-action danger" aria-label={`${t("common.delete")} ${item.title}`} onClick={() => setDeleteTarget(item)}><Trash2 size={15} /></button>
             </div></div>
             <h3>{item.title}</h3>
             <p className="admin-card-organization">{item.organization} · {item.country}</p>
-            <div className="admin-scholarship-meta"><span><CalendarDays size={14} />{t("scholarships.deadline")}: {item.deadline ? displayDate(item.deadline, { month: "short", day: "numeric", year: "numeric" }) : t("scholarships.noDeadline")}</span><span>{t(`scholarships.${item.studyLevel === "Undergraduate" ? "undergraduate" : item.studyLevel === "Masters" ? "masters" : "phd"}`)} · {t(`scholarships.${item.fundingType === "Full" ? "fullFunding" : "partialFunding"}`)}</span></div>
+            <div className="admin-scholarship-meta"><span>{t(`category${item.category || "Scholarship"}`)}</span><span><CalendarDays size={14} />{t("scholarships.deadline")}: {item.deadline ? displayDate(item.deadline, { month: "short", day: "numeric", year: "numeric" }) : t("scholarships.noDeadline")}</span><span>{t(`scholarships.${item.studyLevel === "Undergraduate" ? "undergraduate" : item.studyLevel === "Masters" ? "masters" : "phd"}`)} · {t(`scholarships.${item.fundingType === "Full" ? "fullFunding" : "partialFunding"}`)}</span></div>
           </div>
         </article>)}
       </div> : <div className="admin-empty-state"><Search size={24} /><p>{t("common.noResults")}</p></div>}
@@ -249,6 +290,7 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
         <header className="admin-modal-header"><div><span className="admin-module-eyebrow">{t("common.demoData")}</span><h2 id="scholarship-editor-title">{editingId ? t("scholarships.edit") : t("scholarships.add")}</h2></div><button className="admin-icon-action" aria-label={t("common.close")} onClick={closeEditor}><X size={18} /></button></header>
         <form ref={formRef} onSubmit={openPreview} className="admin-scholarship-form">
           <label className="admin-field">{t("scholarships.titleField")}<input name="title" value={draft.title} onChange={(event) => updateDraft("title", event.target.value)} required /></label>
+          <label className="admin-field">{t("scholarships.category")}<select value={draft.category} onChange={(event) => updateDraft("category", event.target.value as ScholarshipDraft["category"])}><option value="Scholarship">{t("categoryScholarship")}</option><option value="Fellowship">{t("categoryFellowship")}</option><option value="Internship">{t("categoryInternship")}</option><option value="Employment">{t("categoryEmployment")}</option><option value="Other">{t("scholarships.other")}</option></select></label>
           <label className="admin-field">{t("scholarships.organization")}<input name="organization" value={draft.organization} onChange={(event) => updateDraft("organization", event.target.value)} required /></label>
           <label className="admin-field admin-field-wide">{t("scholarships.description")}<textarea name="description" rows={3} value={draft.description} onChange={(event) => updateDraft("description", event.target.value)} required /></label>
           <label className="admin-field admin-field-wide">{t("scholarships.eligibility")}<textarea name="eligibility" rows={3} value={draft.eligibility} onChange={(event) => updateDraft("eligibility", event.target.value)} required /></label>
@@ -272,6 +314,25 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
       </section>
     </div>}
 
+    {details && <div className="admin-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetails(null); }}>
+      <section className="admin-modal admin-opportunity-details" role="dialog" aria-modal="true" aria-labelledby="opportunity-details-title">
+        <header className="admin-modal-header"><div><span className="admin-module-eyebrow">{t("scholarships.details")}</span><h2 id="opportunity-details-title">{details.title}</h2></div><button className="admin-icon-action" aria-label={t("common.close")} onClick={() => setDetails(null)}><X size={18} /></button></header>
+        <dl className="admin-opportunity-detail-grid">
+          <div><dt>{t("scholarships.organization")}</dt><dd>{details.organization}</dd></div><div><dt>{t("scholarships.category")}</dt><dd>{t(`category${details.category || "Scholarship"}`)}</dd></div>
+          <div className="admin-detail-wide"><dt>{t("scholarships.description")}</dt><dd>{details.description}</dd></div><div className="admin-detail-wide"><dt>{t("scholarships.eligibility")}</dt><dd>{details.eligibility}</dd></div>
+          <div><dt>{t("scholarships.country")}</dt><dd>{details.country}</dd></div><div><dt>{t("scholarships.studyLevel")}</dt><dd>{t(`scholarships.${details.studyLevel === "Undergraduate" ? "undergraduate" : details.studyLevel === "Masters" ? "masters" : "phd"}`)}</dd></div>
+          <div><dt>{t("scholarships.field")}</dt><dd>{details.fieldOfStudy}</dd></div><div><dt>{t("scholarships.funding")}</dt><dd>{t(`scholarships.${details.fundingType === "Full" ? "fullFunding" : "partialFunding"}`)}</dd></div>
+          <div><dt>{t("scholarships.openingDate")}</dt><dd>{details.openingDate ? displayDate(details.openingDate, { month: "long", day: "numeric", year: "numeric" }) : t("scholarships.noDeadline")}</dd></div>
+          <div><dt>{t("scholarships.deadline")}</dt><dd>{details.deadline ? displayDate(details.deadline, { month: "long", day: "numeric", year: "numeric" }) : t("scholarships.noDeadline")}</dd></div>
+          <div className="admin-detail-wide"><dt>{t("scholarships.officialUrl")}</dt><dd><a href={details.officialUrl} target="_blank" rel="noreferrer">{details.officialUrl} <ExternalLink size={13} /></a></dd></div>
+          <div className="admin-detail-wide"><dt>{t("scholarships.applicationUrl")}</dt><dd><a href={details.applicationUrl} target="_blank" rel="noreferrer">{details.applicationUrl} <ExternalLink size={13} /></a></dd></div>
+          <div><dt>{t("scholarships.contactEmail")}</dt><dd><a href={`mailto:${details.contactEmail}`}>{details.contactEmail}</a></dd></div>
+          <div><dt>{t("scholarships.publicationStatus")}</dt><dd>{statusLabel(details)}</dd></div>
+        </dl>
+        <footer className="admin-form-actions"><button className="button button-outline" onClick={() => setDetails(null)}>{t("common.close")}</button><button className="button button-outline" onClick={() => { setDetails(null); startEdit(details); }}>{t("common.edit")}</button></footer>
+      </section>
+    </div>}
+
     {preview && <div className="admin-modal-backdrop"><section className="admin-modal admin-preview-modal" role="dialog" aria-modal="true" aria-labelledby="scholarship-preview-title">
       <header className="admin-modal-header"><div><span className="admin-module-eyebrow">{t("common.preview")}</span><h2 id="scholarship-preview-title">{preview.title}</h2></div><button className="admin-icon-action" aria-label={t("common.close")} onClick={() => setPreview(null)}><X size={18} /></button></header>
       {preview.imageDataUrl && <img className="admin-preview-image" src={preview.imageDataUrl} alt="" />}
@@ -286,6 +347,18 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
       <header className="admin-modal-header"><h2 id="scholarship-delete-title">{t("scholarships.deleteTitle")}</h2><button className="admin-icon-action" aria-label={t("common.close")} onClick={() => setDeleteTarget(null)}><X size={18} /></button></header>
       <p>{t("scholarships.deleteBody")}</p><strong>{deleteTarget.title}</strong>
       <footer className="admin-form-actions"><button className="button button-outline" onClick={() => setDeleteTarget(null)}>{t("common.cancel")}</button><button className="button button-danger" onClick={removeScholarship}><Trash2 size={15} />{t("common.delete")}</button></footer>
+    </section></div>}
+
+    {unpublishTarget && <div className="admin-modal-backdrop"><section className="admin-modal admin-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="scholarship-unpublish-title">
+      <header className="admin-modal-header"><h2 id="scholarship-unpublish-title">{t("scholarships.unpublishTitle")}</h2><button className="admin-icon-action" aria-label={t("common.close")} onClick={() => setUnpublishTarget(null)}><X size={18} /></button></header>
+      <p>{t("scholarships.unpublishBody")}</p><strong>{unpublishTarget.title}</strong>
+      <footer className="admin-form-actions"><button className="button button-outline" onClick={() => setUnpublishTarget(null)}>{t("common.cancel")}</button><button className="button button-gold" onClick={unpublishScholarship}><EyeOff size={15} />{t("scholarships.unpublish")}</button></footer>
+    </section></div>}
+
+    {confirmDraftSave && <div className="admin-modal-backdrop"><section className="admin-modal admin-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="scholarship-draft-title">
+      <header className="admin-modal-header"><h2 id="scholarship-draft-title">{t("scholarships.draftChangeTitle")}</h2><button className="admin-icon-action" aria-label={t("common.close")} onClick={() => setConfirmDraftSave(false)}><X size={18} /></button></header>
+      <p>{t("scholarships.draftChangeBody")}</p>
+      <footer className="admin-form-actions"><button className="button button-outline" onClick={() => setConfirmDraftSave(false)}>{t("common.cancel")}</button><button className="button button-gold" onClick={commitDraft}>{t("scholarships.saveDraft")}</button></footer>
     </section></div>}
   </div>;
 }

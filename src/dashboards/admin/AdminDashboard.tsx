@@ -9,11 +9,14 @@ import { SectionHeading, StatCard } from "@safeher/ui/primitives";
 import { formatDate, formatNumber } from "@safeher/i18n";
 import type { DashboardHomeProps } from "@safeher/types";
 import { AccountManagement } from "../../../apps/admin/src/AccountManagement";
+import { ProtectionManagement } from "../../../apps/admin/src/ProtectionManagement";
 import { ScholarshipManagement } from "../../../apps/admin/src/ScholarshipManagement";
 import { getAdminModule } from "../../../apps/admin/src/admin-navigation";
+import { currentRoute } from "@safeher/utils";
 
 export function AdminDashboard({ go, showToast }: DashboardHomeProps) {
   const { t } = useTranslation();
+  const route = currentRoute();
   const [adminModule, setAdminModule] = useState(getAdminModule);
   useEffect(() => {
     const sync = () => setAdminModule(getAdminModule());
@@ -25,10 +28,13 @@ export function AdminDashboard({ go, showToast }: DashboardHomeProps) {
     };
   }, []);
   useEffect(() => {
-    document.body.classList.toggle("admin-module-route", adminModule !== null);
+    document.body.classList.toggle("admin-module-route", adminModule !== null || route === "/protect" || route === "/opportunities");
     return () => document.body.classList.remove("admin-module-route");
-  }, [adminModule]);
-  if (adminModule === "scholarships") return <ScholarshipManagement showToast={showToast} />;
+  }, [adminModule, route]);
+  const isAdmin = window.sessionStorage.getItem("safeher-demo-role") === "admin";
+  if (!isAdmin) return <section className="panel admin-access-denied"><h2>Admin access required</h2><p>This workspace is available to signed-in Admin users only.</p></section>;
+  if (route === "/protect") return <ProtectionManagement showToast={showToast} />;
+  if (route === "/opportunities" || adminModule === "scholarships") return <ScholarshipManagement showToast={showToast} />;
   if (adminModule === "users") return <AccountManagement role="user" showToast={showToast} />;
   if (adminModule === "mentors") return <AccountManagement role="mentor" showToast={showToast} />;
 

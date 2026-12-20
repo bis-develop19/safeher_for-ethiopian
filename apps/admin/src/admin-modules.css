@@ -103,9 +103,86 @@ body.admin-module-route .app-shell--admin .page-heading { display: none; }
 .admin-profile-details .wide { grid-column: 1 / -1; }
 .admin-profile-details dt { color: #929eac; font-size: 8px; }
 .admin-profile-details dd { margin: 5px 0 0; color: #43536b; font-size: 10px; overflow-wrap: anywhere; }
+.admin-inline-filter { width: min(185px, 30vw); min-height: 36px; padding: 7px 8px; border: 1px solid #e5eaf0; border-radius: 7px; background: #fff; color: #35465e; font-size: 10px; }
+.admin-inline-filter::placeholder { color: #64748b; opacity: 1; }
+.admin-date-filter { width: auto; }
+.admin-opportunity-details { width: min(100%, 820px); }
+.admin-opportunity-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.admin-opportunity-detail-grid > div { min-width: 0; padding: 10px; border: 1px solid #edf0f4; border-radius: 7px; }
+.admin-opportunity-detail-grid dt { color: #53637a; font-size: 10px; font-weight: 700; }
+.admin-opportunity-detail-grid dd { display: flex; align-items: flex-start; gap: 5px; margin: 5px 0 0; color: #33445d; font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; }
+.admin-opportunity-detail-grid dd a { color: #70591a; font-weight: 600; }
+.admin-detail-wide { grid-column: 1 / -1; }
+.admin-access-denied { color: #293a52; }
+.admin-access-denied h2 { margin-top: 0; color: #233148; }
+.admin-access-denied p { color: #53637a; }
+
+.protection-workspace { min-width: 0; }
+.protection-admin-badge { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 8px 10px; border: 1px solid #e6d9a8; border-radius: 7px; background: #fffdf6; color: #67551d; font-size: 10px; font-weight: 700; }
+.protection-stat-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.protection-stat { display: flex; min-width: 0; min-height: 80px; flex-direction: column; justify-content: space-between; padding: 12px; border: 1px solid #e7ebf0; border-radius: 9px; background: #fff; }
+.protection-stat span { color: #53637a; font-size: 10px; line-height: 1.35; }
+.protection-stat strong { color: #233148; font-family: Georgia, serif; font-size: 23px; font-weight: 650; }
+.protection-stat-urgent { border-color: #efdddd; background: #fff8f8; }
+.protection-stat-urgent strong { color: #a33d48; }
+.protection-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; color: #70591a; }
+.protection-section-heading h3 { margin: 5px 0 0; color: #233148; font-family: Georgia, serif; font-size: 17px; }
+.protection-table { min-width: 970px; }
+.protection-table th { color: #53637a; font-size: 9px; }
+.protection-table td { color: #3e4e65; font-size: 10px; }
+.protection-report-id { color: #233148; font-size: 10px; }
+.protection-priority { display: inline-flex; padding: 4px 7px; border-radius: 12px; background: #f0f3f7; color: #43536b; font-size: 9px; font-weight: 700; }
+.protection-priority.priority-urgent { background: #fae9e9; color: #963b43; }
+.protection-priority.priority-high { background: #fbf2df; color: #745a12; }
+.protection-status.status-pending { background: #edf2f8; color: #405d80; }
+.protection-status.status-underReview { background: #fbf3df; color: #745a12; }
+.protection-status.status-inProgress { background: #edf2f8; color: #405d80; }
+.protection-status.status-resolved { background: #eaf5ee; color: #326b47; }
+.protection-view-button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 1px solid #e4e8ee; border-radius: 6px; background: #fff; color: #34445d; font-size: 9px; font-weight: 650; white-space: nowrap; }
+.protection-view-button:hover { border-color: #d7c47c; color: #5f4b14; }
+.protection-audit-list { display: grid; gap: 0; padding: 0; margin: 0; list-style: none; }
+.protection-audit-list li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 0; border-bottom: 1px solid #edf0f4; }
+.protection-audit-list li:last-child { border-bottom: 0; }
+.protection-audit-icon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 8px; background: #f8f3e3; color: #70591a; }
+.protection-audit-list li > div { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.protection-audit-list strong { color: #34445d; font-size: 10px; }
+.protection-audit-list small, .protection-audit-list time { color: #53637a; font-size: 9px; }
+.protection-audit-list time { flex: 0 0 auto; }
+.protection-detail-modal { width: min(100%, 780px); }
+.protection-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.protection-detail-grid > div { min-width: 0; padding: 10px; border: 1px solid #edf0f4; border-radius: 7px; }
+.protection-detail-grid > div > span { display: block; color: #53637a; font-size: 9px; font-weight: 700; }
+.protection-detail-grid strong { display: block; margin-top: 5px; color: #293a52; font-size: 10px; }
+.protection-detail-grid p, .protection-detail-grid li { color: #3e4e65; font-size: 10px; line-height: 1.55; }
+.protection-detail-grid p { margin: 5px 0 0; }
+.protection-detail-grid ul { display: grid; gap: 6px; padding-left: 18px; margin: 7px 0 0; }
+.protection-detail-wide { grid-column: 1 / -1; }
+.protection-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #edf0f4; }
+.protection-controls .admin-field { color: #43536b; font-size: 10px; }
+.protection-controls .admin-field input, .protection-controls .admin-field textarea, .protection-controls .admin-field select { color: #293a52; font-size: 10px; }
+.protection-review-button { align-self: end; justify-self: start; }
+.protection-note-field { grid-column: 1 / -1; }
+.protection-note-actions { display: flex; justify-content: flex-end; grid-column: 1 / -1; }
+.protection-note-actions .button { min-height: 34px; font-size: 9px; }
+.protection-workspace .admin-demo-notice { color: #5f4e1b; }
+.protection-workspace .admin-module-intro p { color: #53637a; }
+.admin-module-intro h2 { color: #233148; font-weight: 650; }
+.admin-module-eyebrow { color: #79631e; }
+.admin-module-search { color: #53637a; }
+.admin-module-search input { color: #293a52; }
+.admin-module-search input::placeholder { color: #64748b; opacity: 1; }
+.admin-module-filter { color: #43536b; }
+.admin-module-filter select { color: #34445d; }
+.admin-card-organization, .admin-scholarship-meta, .admin-field small, .admin-preview-modal > p, .admin-preview-details span, .admin-confirm-modal > p { color: #53637a; }
+.admin-empty-state { color: #53637a; }
+.admin-management-table th { color: #53637a; }
+.admin-management-table td { color: #43536b; }
+.admin-field { color: #43536b; }
+.admin-preview-links a, .admin-text-action { color: #70591a; }
 
 @media (max-width: 900px) {
   .admin-scholarship-grid { grid-template-columns: 1fr; }
+  .protection-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
   .admin-module-intro { align-items: flex-start; flex-direction: column; }
@@ -114,7 +191,13 @@ body.admin-module-route .app-shell--admin .page-heading { display: none; }
   .admin-module-search { width: 100%; }
   .admin-module-filter { flex: 1; justify-content: space-between; }
   .admin-module-filter select { flex: 1; }
-  .admin-scholarship-form, .admin-preview-details, .admin-profile-details { grid-template-columns: 1fr; }
+  .admin-scholarship-form, .admin-preview-details, .admin-profile-details, .admin-opportunity-detail-grid, .protection-detail-grid, .protection-controls { grid-template-columns: 1fr; }
+  .admin-detail-wide, .protection-detail-wide, .protection-note-field, .protection-note-actions { grid-column: auto; }
+  .protection-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .protection-admin-badge { align-self: flex-start; }
+  .protection-audit-list li { align-items: flex-start; }
+  .protection-audit-list time { max-width: 110px; text-align: right; }
+  .admin-inline-filter { width: 100%; }
   .admin-profile-details .wide { grid-column: auto; }
   .admin-scholarship-image { width: 82px; min-height: 132px; }
   .admin-scholarship-image img { min-height: 132px; }
