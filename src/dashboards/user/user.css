@@ -1,0 +1,30 @@
+.app-shell--user {
+  --dashboard-accent: var(--gold);
+}
+
+.account-demo-status {
+  margin: 0 34px 14px;
+  padding: 10px 12px;
+  border: 1px solid #eadca8;
+  border-radius: 8px;
+  background: #fffdf6;
+  color: #806d35;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.user-scholarship-details { margin-top: 8px; color: #718096; font-size: 9px; }
+.user-scholarship-details summary { width: fit-content; color: #8d752e; cursor: pointer; font-weight: 700; }
+.user-scholarship-details > div { max-width: 430px; padding-top: 7px; }
+.user-scholarship-details p { margin: 5px 0; line-height: 1.5; }
+.user-scholarship-details p strong { color: #46566d; }
+.user-scholarship-details dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 8px 0; }
+.user-scholarship-details dl div { min-width: 0; }
+.user-scholarship-details dt { color: #929eac; font-size: 8px; }
+.user-scholarship-details dd { margin: 2px 0 0; color: #46566d; overflow-wrap: anywhere; }
+.user-scholarship-details a { display: inline-flex; align-items: center; gap: 5px; color: #8d752e; font-weight: 700; text-decoration: none; }
+.opportunity-custom-image { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+
+@media (max-width: 640px) {
+  .account-demo-status { margin-right: 15px; margin-left: 15px; }
+}

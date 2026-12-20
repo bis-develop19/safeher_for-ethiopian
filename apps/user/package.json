@@ -1,0 +1,11 @@
+{
+  "name": "@safeher/user-app",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite --config ../../vite.config.ts --root ../.. --open /apps/user/index.html"
+  },
+  "dependencies": {
+    "@safeher/ui": "1.0.0"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@safeher/i18n",
+  "private": true,
+  "version": "1.0.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "i18next": "^26.3.4",
+    "react-i18next": "^15.4.0"
+  }
+}

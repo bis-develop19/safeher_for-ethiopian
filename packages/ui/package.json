@@ -1,0 +1,18 @@
+{
+  "name": "@safeher/ui",
+  "private": true,
+  "version": "1.0.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./data": "./src/data.ts",
+    "./primitives": "./src/DashboardPrimitives.tsx"
+  },
+  "dependencies": {
+    "@safeher/i18n": "1.0.0",
+    "@safeher/types": "1.0.0",
+    "@safeher/utils": "1.0.0",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-i18next": "^15.4.0"
+  }
+}

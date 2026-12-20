@@ -1,0 +1,132 @@
+body.admin-module-route .app-shell--admin .page-heading { display: none; }
+.admin-module-stack { display: grid; gap: 16px; }
+.admin-module-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }
+.admin-module-intro h2 { margin: 5px 0 6px; color: #233148; font-family: Georgia, "Times New Roman", serif; font-size: clamp(22px, 2.2vw, 28px); font-weight: 550; letter-spacing: -.025em; }
+.admin-module-intro p { max-width: 700px; margin: 0; color: #7d8a9b; font-size: 11px; line-height: 1.65; }
+.admin-module-eyebrow { color: #a48a39; font-size: 8px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.admin-demo-notice { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid #eee4c5; border-radius: 8px; background: #fffdf6; color: #806d35; font-size: 9px; line-height: 1.55; }
+.admin-demo-notice svg { flex: 0 0 auto; margin-top: 1px; }
+.admin-module-panel { min-width: 0; padding: 16px; }
+.admin-module-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.admin-module-search { display: flex; align-items: center; gap: 8px; width: min(100%, 380px); min-height: 36px; padding: 8px 10px; border: 1px solid #e8edf2; border-radius: 7px; color: #9aa5b2; }
+.admin-module-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #35465e; font-size: 10px; }
+.admin-module-search input::placeholder { color: #9ba6b3; }
+.admin-module-filter { display: flex; align-items: center; gap: 8px; color: #8692a1; font-size: 9px; }
+.admin-module-filter select { min-height: 36px; padding: 7px 28px 7px 9px; border: 1px solid #e5eaf0; border-radius: 7px; background: #fff; color: #526179; font-size: 10px; }
+.admin-result-count, .admin-account-count { margin-left: auto; color: #6d7a8d; font-size: 10px; }
+.admin-account-count { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px solid #eee4c5; border-radius: 8px; background: #fffdf6; color: #92792a; }
+.admin-scholarship-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.admin-scholarship-card { display: flex; min-width: 0; overflow: hidden; border: 1px solid #e9edf2; border-radius: 10px; background: #fff; box-shadow: 0 4px 14px rgba(27,43,65,.035); }
+.admin-scholarship-image { display: grid; place-items: center; width: 115px; min-height: 138px; flex: 0 0 auto; overflow: hidden; background: linear-gradient(140deg, #f8f2de, #f2f5f8); color: #a68b32; }
+.admin-scholarship-image img { width: 100%; height: 100%; min-height: 138px; object-fit: cover; }
+.admin-scholarship-card-body { display: flex; min-width: 0; flex: 1; flex-direction: column; padding: 12px; }
+.admin-scholarship-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.admin-scholarship-card h3 { margin: 10px 0 4px; color: #2e4059; font-family: Georgia, serif; font-size: 14px; line-height: 1.35; }
+.admin-card-organization { margin: 0; color: #8995a4; font-size: 9px; line-height: 1.5; }
+.admin-row-actions, .admin-account-actions { display: flex; align-items: center; gap: 5px; }
+.admin-icon-action { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border: 1px solid #e8edf2; border-radius: 7px; background: #fff; color: #748197; }
+.admin-icon-action:hover { border-color: #d7c47c; color: #907523; }
+.admin-icon-action.danger:hover { border-color: #e8bfc1; color: #a95860; }
+.admin-scholarship-meta { display: grid; gap: 6px; margin-top: auto; padding-top: 10px; color: #768398; font-size: 8px; }
+.admin-scholarship-meta span { display: flex; align-items: center; gap: 5px; }
+.admin-scholarship-meta svg { color: #aa903b; }
+.admin-status-badge { display: inline-flex; align-items: center; min-height: 21px; padding: 4px 8px; border-radius: 20px; background: #f1f3f5; color: #788493; font-size: 8px; font-weight: 750; white-space: nowrap; }
+.admin-status-badge.status-active, .admin-status-badge.status-published { background: #edf6ef; color: #4b8260; }
+.admin-status-badge.status-inactive, .admin-status-badge.status-expired { background: #f2f3f5; color: #727f8f; }
+.admin-status-badge.status-pending { background: #eef3f8; color: #617e9d; }
+.admin-status-badge.status-suspended { background: #faeded; color: #ad686f; }
+.admin-status-badge.status-draft { background: #fbf5e1; color: #907625; }
+.admin-empty-state { display: grid; justify-items: center; gap: 7px; padding: 30px 12px; color: #9aa5b2; text-align: center; }
+.admin-empty-state p { margin: 0; font-size: 10px; }
+.admin-empty-state.compact { padding: 16px; }
+.admin-modal-backdrop { position: fixed; z-index: 70; inset: 0; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(14,26,45,.58); backdrop-filter: blur(4px); }
+.admin-modal { width: min(100%, 760px); max-height: min(92vh, 900px); padding: 20px; overflow-y: auto; border: 1px solid rgba(255,255,255,.35); border-radius: 13px; background: #fff; box-shadow: 0 25px 75px rgba(9,20,36,.28); }
+.admin-scholarship-editor { width: min(100%, 900px); }
+.admin-confirm-modal { width: min(100%, 530px); }
+.admin-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.admin-modal-header h2 { margin: 5px 0 0; color: #2e4059; font-family: Georgia, serif; font-size: 20px; font-weight: 600; }
+.admin-modal-header > h2 { margin: 0; }
+.admin-scholarship-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.admin-field { display: grid; align-content: start; gap: 6px; min-width: 0; color: #56657a; font-size: 9px; font-weight: 650; }
+.admin-field-wide { grid-column: 1 / -1; }
+.admin-field input, .admin-field textarea, .admin-field select { width: 100%; min-width: 0; min-height: 36px; padding: 8px 9px; border: 1px solid #e4e9ef; border-radius: 6px; background: #fff; color: #3c4d65; font-size: 10px; font-weight: 400; }
+.admin-field textarea { min-height: 72px; resize: vertical; }
+.admin-field small { color: #8e99a7; font-size: 8px; line-height: 1.5; font-weight: 400; }
+.admin-upload-control { position: relative; display: flex; align-items: center; gap: 8px; min-height: 37px; padding: 6px 8px; border: 1px dashed #d9dfe7; border-radius: 6px; color: #907a35; }
+.admin-upload-control > label { cursor: pointer; }
+.admin-upload-control input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.admin-image-preview { display: flex; align-items: center; gap: 10px; grid-column: 1 / -1; }
+.admin-image-preview img { width: 100px; height: 65px; border-radius: 6px; object-fit: cover; }
+.admin-text-action { display: inline-flex; align-items: center; gap: 4px; padding: 4px 2px; border: 0; background: transparent; color: #8a732c; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.admin-text-action:hover { color: #51451f; }
+.admin-text-action.danger { color: #a85e66; }
+.admin-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; grid-column: 1 / -1; gap: 8px; margin-top: 4px; }
+.admin-form-actions .button { min-height: 34px; padding: 0 12px; font-size: 9px; }
+.button-danger { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 13px; border: 1px solid #e7c2c4; border-radius: 7px; background: #a95059; color: #fff; font-size: 10px; font-weight: 700; }
+.button-danger:hover { background: #923f48; }
+.admin-preview-modal > p { color: #66758a; font-size: 10px; line-height: 1.6; }
+.admin-preview-image { width: 100%; max-height: 220px; border-radius: 8px; object-fit: cover; }
+.admin-preview-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.admin-preview-details span { padding: 10px; border: 1px solid #edf0f4; border-radius: 7px; color: #66758a; font-size: 9px; line-height: 1.55; }
+.admin-preview-details b { display: block; margin-bottom: 4px; color: #33445d; }
+.admin-preview-links { display: grid; gap: 8px; margin: 12px 0; }
+.admin-preview-links a { display: inline-flex; align-items: center; gap: 6px; color: #8c7327; font-size: 9px; text-decoration: none; overflow-wrap: anywhere; }
+.admin-confirm-modal > p { color: #708096; font-size: 10px; line-height: 1.6; }
+.admin-confirm-modal > strong { color: #34445c; font-size: 11px; }
+.admin-field-error { margin: 5px 0 0; color: #a95059; font-size: 9px; }
+.admin-table-scroll { width: 100%; overflow-x: auto; }
+.admin-management-table { width: 100%; min-width: 790px; border-collapse: collapse; }
+.admin-management-table th { padding: 10px; border-bottom: 1px solid #e9edf2; color: #98a2ae; font-size: 8px; letter-spacing: .08em; text-align: left; text-transform: uppercase; }
+.admin-management-table td { padding: 10px; border-bottom: 1px solid #f0f2f5; color: #67758a; font-size: 9px; vertical-align: middle; }
+.admin-management-table tbody tr:last-child td { border-bottom: 0; }
+.admin-person { display: inline-flex; align-items: center; gap: 8px; min-width: 145px; }
+.admin-person strong { color: #40516a; font-size: 9px; }
+.admin-person-avatar { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; background: #f4edcf; color: #8b7328; font-size: 8px; font-weight: 800; }
+.admin-person-avatar.large { width: 46px; height: 46px; font-size: 12px; }
+.admin-account-actions { flex-wrap: wrap; }
+.admin-activity-panel { padding-top: 15px; }
+.admin-activity-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; color: #a48a39; }
+.admin-activity-heading h3 { margin: 5px 0 0; color: #34445d; font-family: Georgia, serif; font-size: 15px; }
+.admin-activity-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid #eff1f4; }
+.admin-activity-row:last-child { border-bottom: 0; }
+.admin-activity-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 9px; background: #f1f6f1; color: #4b8260; }
+.admin-activity-icon.status-inactive { background: #f7f0e2; color: #957629; }
+.admin-activity-icon.status-suspended { background: #faeded; color: #ad686f; }
+.admin-activity-row > div { flex: 1; min-width: 0; }
+.admin-activity-row strong { color: #45556b; font-size: 9px; }
+.admin-activity-row p { margin: 3px 0 0; color: #8d98a6; font-size: 8px; line-height: 1.5; }
+.admin-activity-row time { color: #9ca6b2; font-size: 8px; white-space: nowrap; }
+.admin-profile-card { display: flex; align-items: center; gap: 10px; }
+.admin-profile-card h3 { margin: 0 0 6px; color: #34445d; font-family: Georgia, serif; font-size: 16px; }
+.admin-profile-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.admin-profile-details div { min-width: 0; padding: 10px; border: 1px solid #edf0f4; border-radius: 7px; }
+.admin-profile-details .wide { grid-column: 1 / -1; }
+.admin-profile-details dt { color: #929eac; font-size: 8px; }
+.admin-profile-details dd { margin: 5px 0 0; color: #43536b; font-size: 10px; overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .admin-scholarship-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .admin-module-intro { align-items: flex-start; flex-direction: column; }
+  .admin-module-intro > .button { width: 100%; }
+  .admin-module-toolbar { align-items: stretch; flex-wrap: wrap; }
+  .admin-module-search { width: 100%; }
+  .admin-module-filter { flex: 1; justify-content: space-between; }
+  .admin-module-filter select { flex: 1; }
+  .admin-scholarship-form, .admin-preview-details, .admin-profile-details { grid-template-columns: 1fr; }
+  .admin-profile-details .wide { grid-column: auto; }
+  .admin-scholarship-image { width: 82px; min-height: 132px; }
+  .admin-scholarship-image img { min-height: 132px; }
+  .admin-scholarship-card-body { padding: 10px; }
+  .admin-scholarship-card h3 { font-size: 12px; }
+  .admin-modal-backdrop { padding: 10px; }
+  .admin-modal { padding: 15px; }
+  .admin-form-actions { justify-content: stretch; }
+  .admin-form-actions .button, .admin-form-actions .button-danger { flex: 1 1 auto; }
+  .admin-activity-row { align-items: flex-start; }
+}
+@media (max-width: 420px) {
+  .app-shell--admin .topbar-actions { gap: 3px; }
+  .app-shell--admin .topbar-actions .profile-chip { display: none; }
+}

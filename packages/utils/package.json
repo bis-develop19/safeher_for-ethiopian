@@ -1,0 +1,11 @@
+{
+  "name": "@safeher/utils",
+  "private": true,
+  "version": "1.0.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@safeher/types": "1.0.0"
+  }
+}
