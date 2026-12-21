@@ -111,7 +111,7 @@ export function AccountManagement({ role, showToast }: Props) {
       <div className="admin-table-scroll"><table className="admin-management-table">
         <thead><tr><th>{t("common.name")}</th><th>{t("common.email")}</th><th>{t("common.university")}</th><th>{t("accounts.registrationDate")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th></tr></thead>
         <tbody>{visibleAccounts.map((account) => <tr key={account.id}>
-          <td><span className="admin-person"><span className="admin-person-avatar">{account.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("")}</span><strong>{account.name}</strong></span></td>
+          <td><span className="admin-person"><span className="admin-person-avatar">{account.name.split(/\s+/).map((part: string) => part[0]).slice(0, 2).join("")}</span><strong>{account.name}</strong></span></td>
           <td>{account.email}</td><td>{account.institution}</td><td>{displayDate(account.registrationDate, { month: "short", day: "numeric", year: "numeric" })}</td>
           <td><span className={`admin-status-badge status-${account.status}`}>{statusLabel(account.status)}</span></td>
           <td><div className="admin-account-actions"><button className="admin-icon-action" aria-label={`${t("accounts.profile")}: ${account.name}`} onClick={() => setProfile(account)}><Eye size={15} /></button>{accountAction(account)}</div></td>
@@ -131,7 +131,7 @@ export function AccountManagement({ role, showToast }: Props) {
 
     {profile && <div className="admin-modal-backdrop"><section className="admin-modal admin-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="account-profile-title">
       <header className="admin-modal-header"><div><span className="admin-module-eyebrow">{title}</span><h2 id="account-profile-title">{t("accounts.profile")}</h2></div><button className="admin-icon-action" aria-label={t("common.close")} onClick={() => setProfile(null)}><X size={18} /></button></header>
-      <div className="admin-profile-card"><span className="admin-person-avatar large">{profile.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("")}</span><div><h3>{profile.name}</h3><span className={`admin-status-badge status-${profile.status}`}>{statusLabel(profile.status)}</span></div></div>
+      <div className="admin-profile-card"><span className="admin-person-avatar large">{profile.name.split(/\s+/).map((part: string) => part[0]).slice(0, 2).join("")}</span><div><h3>{profile.name}</h3><span className={`admin-status-badge status-${profile.status}`}>{statusLabel(profile.status)}</span></div></div>
       <dl className="admin-profile-details"><div><dt>{t("common.email")}</dt><dd>{profile.email}</dd></div><div><dt>{t("common.university")}</dt><dd>{profile.institution}</dd></div><div><dt>{t("accounts.registrationDate")}</dt><dd>{displayDate(profile.registrationDate, { month: "long", day: "numeric", year: "numeric" })}</dd></div>{profile.deactivationReason && <div className="wide"><dt>{t("accounts.reason")}</dt><dd>{profile.deactivationReason}</dd></div>}</dl>
       <footer className="admin-form-actions"><button className="button button-outline" onClick={() => setProfile(null)}>{t("common.close")}</button></footer>
     </section></div>}
