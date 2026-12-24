@@ -1,55 +1,203 @@
-import { useEffect, useState } from "react";
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, ChevronDown, GraduationCap,
-  HeartHandshake, ShieldCheck, Users,
+  Activity, ArrowRight, Bell, BriefcaseBusiness, Building2, GraduationCap,
+  Handshake, HeartHandshake, ShieldAlert, ShieldCheck, UserCheck, Users,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { barValues } from "@safeher/ui/data";
 import { SectionHeading, StatCard } from "@safeher/ui/primitives";
 import { formatDate, formatNumber } from "@safeher/i18n";
-import type { DashboardHomeProps } from "@safeher/types";
-import { AccountManagement } from "../../AccountManagement";
-import { ProtectionManagement } from "../../ProtectionManagement";
-import { ScholarshipManagement } from "../../ScholarshipManagement";
-import { getAdminModule } from "../../admin-navigation";
-import { currentRoute } from "@safeher/utils";
+import type { DemoAccount, DemoScholarship } from "@safeher/utils";
+import type { AdminPortalState, AdminSection } from "../../admin-types";
+import { getActiveUniversityAdmin } from "../../admin-store";
 
-export function AdminDashboard({ go, showToast }: DashboardHomeProps) {
+type MainDashboardProps = {
+  portalState: AdminPortalState;
+  accounts: DemoAccount[];
+  scholarships: DemoScholarship[];
+  onNavigate: (section: AdminSection) => void;
+};
+
+export function AdminDashboard({
+  portalState,
+  accounts,
+  scholarships,
+  onNavigate,
+}: MainDashboardProps) {
+  const { t: at } = useTranslation("admin");
   const { t } = useTranslation();
-  const route = currentRoute();
-  const [adminModule, setAdminModule] = useState(getAdminModule);
-  useEffect(() => {
-    const sync = () => setAdminModule(getAdminModule());
-    window.addEventListener("popstate", sync);
-    window.addEventListener("safeher:admin-module-change", sync);
-    return () => {
-      window.removeEventListener("popstate", sync);
-      window.removeEventListener("safeher:admin-module-change", sync);
-    };
-  }, []);
-  useEffect(() => {
-    document.body.classList.toggle("admin-module-route", adminModule !== null || route === "/protect" || route === "/opportunities");
-    return () => document.body.classList.remove("admin-module-route");
-  }, [adminModule, route]);
-  const isAdmin = window.sessionStorage.getItem("safeher-demo-role") === "admin";
-  if (!isAdmin) return <section className="panel admin-access-denied"><h2>Admin access required</h2><p>This workspace is available to signed-in Admin users only.</p></section>;
-  if (route === "/protect") return <ProtectionManagement showToast={showToast} />;
-  if (route === "/opportunities" || adminModule === "scholarships") return <ScholarshipManagement showToast={showToast} />;
-  if (adminModule === "users") return <AccountManagement role="user" showToast={showToast} />;
-  if (adminModule === "mentors") return <AccountManagement role="mentor" showToast={showToast} />;
 
-  return <div className="page-stack">
-    <section className="admin-welcome"><div><span className="welcome-kicker">{t("adminWelcomeEyebrow")}</span><h2>{t("adminWelcomeTitle")}</h2><p>{t("adminWelcomeDesc")}</p></div><button className="button button-ghost-light" onClick={() => showToast(t("impactReportPrepared"))}>{t("exportReport")} <ArrowDownRight size={16} /></button></section>
-    <section className="stat-grid admin-stats"><StatCard label={t("activeLearners")} value={formatNumber(12840)} note={t("acrossInstitutions", { count: formatNumber(48) })} icon={Users} trend={`+${formatNumber(18.6, { maximumFractionDigits: 1 })}%`} /><StatCard label={t("verifiedMentors")} value={formatNumber(1206)} note={t("acrossRegions", { count: formatNumber(9) })} icon={HeartHandshake} trend={`+${formatNumber(11.2, { maximumFractionDigits: 1 })}%`} /><StatCard label={t("applications")} value={formatNumber(3492)} note={t("thisAcademicYear")} icon={BriefcaseBusiness} trend={`+${formatNumber(24.8, { maximumFractionDigits: 1 })}%`} /><StatCard label={t("activeCases")} value="—" note={t("privateSupportWorkflows")} icon={ShieldCheck} trend={t("private")} /></section>
-    <div className="admin-chart-grid">
-      <section className="panel chart-panel"><div className="chart-header"><div><span className="eyebrow">{t("communityMomentum")}</span><h3>{t("monthlyGrowth")}</h3></div><button className="select-button" onClick={() => showToast(t("showLast12Months"))}>{t("last12Months")} <ChevronDown size={14} /></button></div><div className="chart-legend"><span><i className="legend-dot gold-dot" /> {t("activeLearners")}</span><span><i className="legend-dot lilac-dot" /> {t("newRegistrations")}</span></div><div className="bar-chart">{barValues.map((value, index) => <div className="bar-group" key={index}><div className="bar-pair"><span className="bar bar-primary" style={{ height: `${value}%` }} /><span className="bar bar-secondary" style={{ height: `${Math.max(14, value - 24)}%` }} /></div><small>{formatDate(new Date(2026, index, 1), { month: "short" })}</small></div>)}</div><div className="chart-footnote"><span><ArrowUpRight size={14} /> {t("growthPercent", { value: formatNumber(18.6, { maximumFractionDigits: 1 }) })}</span> {t("comparedPreviousYear")}</div></section>
-      <section className="panel programs-panel"><SectionHeading eyebrow={t("programHealth")} title={t("acrossPillars")} /><div className="program-item"><span className="program-dot program-gold" /><div><strong>{t("academic")}</strong><small>{t("activeLearnersCount", { count: formatNumber(4280) })}</small></div><b>{formatNumber(84)}%</b></div><div className="program-item"><span className="program-dot program-rose" /><div><strong>{t("protect")}</strong><small>{t("referralNetworkActive")}</small></div><b>{formatNumber(92)}%</b></div><div className="program-item"><span className="program-dot program-blue" /><div><strong>{t("opportunities")}</strong><small>{t("applicationsSupported", { count: formatNumber(862) })}</small></div><b>{formatNumber(71)}%</b></div><div className="program-item"><span className="program-dot program-green" /><div><strong>{t("innovation")}</strong><small>{t("ideasInLab", { count: formatNumber(126) })}</small></div><b>{formatNumber(63)}%</b></div><button className="text-button" onClick={() => go("/opportunities")}>{t("viewProgramAnalytics")} <ArrowRight size={15} /></button></section>
+  const totalUsers = accounts.filter((a) => a.role === "user").length;
+  const totalMentors = accounts.filter((a) => a.role === "mentor").length;
+  const totalUniversities = portalState.universities.length;
+  const activeUniAdmins = portalState.universityAdmins.filter((a) => a.status === "active").length;
+  const publishedScholarships = scholarships.filter(
+    (s) => s.status === "published" && !portalState.scholarshipMeta[s.id]?.archived,
+  ).length;
+  const pendingMentorRequests = portalState.collaborations.filter(
+    (c) => c.initiatedBy === "mentor" && c.status === "pending",
+  ).length;
+  const protectionReportsCount = 4; // Synthetic in-memory demo reports count shown inside Protection workspace
+  const platformActivities = portalState.auditLogs.length;
+
+  const mainNotifications = portalState.notifications.filter((n) => n.scope === "main").slice(0, 4);
+  const recentAudit = portalState.auditLogs.slice(0, 5);
+
+  const collabByStatus = [
+    { key: "pending", count: portalState.collaborations.filter((c) => c.status === "pending").length },
+    { key: "accepted", count: portalState.collaborations.filter((c) => c.status === "accepted").length },
+    { key: "moreInformation", count: portalState.collaborations.filter((c) => c.status === "moreInformation").length },
+    { key: "declined", count: portalState.collaborations.filter((c) => c.status === "declined").length },
+    { key: "ended", count: portalState.collaborations.filter((c) => c.status === "ended").length },
+  ];
+  const maxCollab = Math.max(1, ...collabByStatus.map((c) => c.count));
+
+  return (
+    <div className="page-stack">
+      <section className="admin-welcome">
+        <div>
+          <span className="welcome-kicker">{at("roles.mainAdmin")} · {t("ethiopiaAdmin")}</span>
+          <h2>{t("adminWelcomeTitle")}</h2>
+          <p>{t("adminWelcomeDesc")}</p>
+        </div>
+        <button className="button button-ghost-light" onClick={() => onNavigate("analytics")}>
+          {at("mainNav.analytics")} <ArrowRight size={16} />
+        </button>
+      </section>
+
+      <p className="admin-demo-notice">
+        <ShieldAlert size={15} />
+        {at("dashboard.demoDataNotice")}
+      </p>
+
+      <section className="stat-grid admin-stats admin-stats-eight">
+        <StatCard label={at("dashboard.totalUsers")} value={formatNumber(totalUsers)} note={at("dashboard.demoRecords")} icon={Users} trend={at("accounts.userRole")} />
+        <StatCard label={at("dashboard.totalMentors")} value={formatNumber(totalMentors)} note={at("dashboard.demoRecords")} icon={HeartHandshake} trend={at("accounts.mentorRole")} />
+        <StatCard label={at("dashboard.totalUniversities")} value={formatNumber(totalUniversities)} note={at("dashboard.registeredPartners")} icon={Building2} trend={at("accounts.active")} />
+        <StatCard label={at("dashboard.activeUniAdmins")} value={formatNumber(activeUniAdmins)} note={at("dashboard.onePerUniRule")} icon={UserCheck} trend={at("accounts.active")} />
+        <StatCard label={at("dashboard.publishedScholarships")} value={formatNumber(publishedScholarships)} note={at("dashboard.liveOpportunities")} icon={BriefcaseBusiness} trend={at("scholarships.published")} />
+        <StatCard label={at("dashboard.pendingMentorRequests")} value={formatNumber(pendingMentorRequests)} note={at("dashboard.awaitingUniReview")} icon={Handshake} trend={at("collab.status.pending")} />
+        <StatCard label={at("dashboard.protectionReports")} value={`${formatNumber(protectionReportsCount)}`} note={at("dashboard.privateWorkflows")} icon={ShieldCheck} trend={at("protection.adminOnly")} />
+        <StatCard label={at("dashboard.platformActivities")} value={formatNumber(platformActivities)} note={at("dashboard.auditEntries")} icon={Activity} trend={at("mainNav.auditLogs")} />
+      </section>
+
+      <div className="admin-chart-grid">
+        <section className="panel chart-panel">
+          <div className="chart-header">
+            <div>
+              <span className="eyebrow">{at("mainNav.collaborations")}</span>
+              <h3>{at("dashboard.collaborationOverview")}</h3>
+            </div>
+            <button className="admin-text-action" onClick={() => onNavigate("collaborations")}>
+              {at("common.all")} <ArrowRight size={14} />
+            </button>
+          </div>
+          <div className="admin-bar-list">
+            {collabByStatus.map((item) => (
+              <div className="admin-bar-row" key={item.key}>
+                <span>{at(`collab.status.${item.key}`)}</span>
+                <div className="admin-bar-track">
+                  <i style={{ width: `${Math.round((item.count / maxCollab) * 100)}%` }} />
+                </div>
+                <strong>{formatNumber(item.count)}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="panel programs-panel">
+          <SectionHeading
+            eyebrow={at("mainNav.notifications")}
+            title={at("dashboard.notificationsTitle")}
+            action={at("common.all")}
+            onAction={() => onNavigate("notifications")}
+          />
+          {mainNotifications.length ? (
+            <ul className="protection-audit-list">
+              {mainNotifications.map((notice) => (
+                <li key={notice.id}>
+                  <span className="protection-audit-icon"><Bell size={14} /></span>
+                  <div>
+                    <strong>{notice.title}</strong>
+                    <small>{notice.body}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="admin-empty-state compact"><p>{at("comm.noNotifications")}</p></div>
+          )}
+        </section>
+      </div>
+
+      <div className="admin-chart-grid">
+        <section className="panel admin-table-panel">
+          <SectionHeading
+            eyebrow={at("roles.mainAdmin")}
+            title={at("universities.title")}
+            action={at("common.all")}
+            onAction={() => onNavigate("universities")}
+          />
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>{at("universities.name")}</th>
+                  <th>{at("universities.location")}</th>
+                  <th>{at("universities.assignedAdmin")}</th>
+                  <th>{at("common.status")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {portalState.universities.map((uni) => {
+                  const admin = getActiveUniversityAdmin(portalState.universityAdmins, uni.id);
+                  return (
+                    <tr key={uni.id}>
+                      <td><strong>{uni.name}</strong></td>
+                      <td>{uni.location}</td>
+                      <td>{admin ? admin.name : at("universities.unassigned")}</td>
+                      <td>
+                        <span className={`admin-status-badge status-${uni.status}`}>
+                          {at(`accounts.${uni.status}`)}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="panel">
+          <SectionHeading
+            eyebrow={at("mainNav.auditLogs")}
+            title={at("dashboard.recentActivity")}
+            action={at("common.all")}
+            onAction={() => onNavigate("audit-logs")}
+          />
+          {recentAudit.length ? (
+            <ul className="protection-audit-list">
+              {recentAudit.map((entry) => (
+                <li key={entry.id}>
+                  <span className="protection-audit-icon"><Activity size={14} /></span>
+                  <div>
+                    <strong>{entry.action}</strong>
+                    <small>{entry.actor} · {entry.targetName}</small>
+                  </div>
+                  <time>{formatDate(entry.at, { month: "short", day: "numeric" })}</time>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="admin-empty-state compact"><p>{at("accounts.noActivity")}</p></div>
+          )}
+        </section>
+      </div>
+
+      <section className="admin-quick-actions">
+        <button onClick={() => onNavigate("universities")}><GraduationCap size={18} /><span>{at("mainNav.universities")}</span><ArrowRight size={15} /></button>
+        <button onClick={() => onNavigate("users")}><Users size={18} /><span>{at("mainNav.users")}</span><ArrowRight size={15} /></button>
+        <button onClick={() => onNavigate("scholarships")}><BriefcaseBusiness size={18} /><span>{at("mainNav.scholarships")}</span><ArrowRight size={15} /></button>
+      </section>
     </div>
-    <section className="panel admin-table-panel"><SectionHeading eyebrow={t("platformOperations")} title={t("recentActivityTitle")} action={t("manageMembers")} onAction={() => go("/students")} /><div className="table-scroll"><table><thead><tr><th>{t("memberColumn")}</th><th>{t("institutionColumn")}</th><th>{t("activityColumn")}</th><th>{t("statusColumn")}</th><th>{t("dateColumn")}</th></tr></thead><tbody>{[
-      ["MA", "Mekdes A.", "Addis Ababa University", "mentorApplication", "underReview", "today", "2026-12-19"],
-      ["HT", "Hana T.", "Bahir Dar University", "scholarshipApplication", "approved", "yesterday", "2026-12-18"],
-      ["SK", "Selam K.", "Hawassa University", "learningPathway", "inProgress", "dec17", "2026-12-17"],
-    ].map(([initials, name, institution, activity, status, dateKey, isoDate]) => <tr key={name}><td><span className="table-member"><span className="avatar avatar-lilac">{initials}</span><strong>{name}</strong></span></td><td>{institution}</td><td>{t(activity)}</td><td><span className={`status-pill status-${status === "approved" ? "approved" : status === "underReview" ? "review" : "progress"}`}>{t(status)}</span></td><td>{dateKey === "today" || dateKey === "yesterday" ? t(dateKey) : formatDate(isoDate, { month: "short", day: "numeric" })}</td></tr>)}</tbody></table></div></section>
-    <section className="admin-quick-actions"><button onClick={() => go("/students")}><Users size={18} /><span>{t("manageMembers")}</span><ArrowRight size={15} /></button><button onClick={() => go("/institutions")}><GraduationCap size={18} /><span>{t("institutionsTitle")}</span><ArrowRight size={15} /></button><button onClick={() => go("/opportunities")}><BriefcaseBusiness size={18} /><span>{t("opportunitiesTitle")}</span><ArrowRight size={15} /></button></section>
-  </div>;
+  );
 }

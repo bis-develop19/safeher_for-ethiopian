@@ -3,7 +3,7 @@ import { Eye, FileText, ShieldCheck, X } from "lucide-react";
 import { formatDate } from "@safeher/i18n";
 import { useTranslation } from "react-i18next";
 
-type ProtectionStatus = "pending" | "underReview" | "inProgress" | "resolved";
+type ProtectionStatus = "new" | "underReview" | "inProgress" | "resolved" | "closed";
 type ProtectionPriority = "urgent" | "high" | "normal";
 
 type ProtectionReport = {
@@ -27,7 +27,7 @@ const initialReports: ProtectionReport[] = [
     submittedAt: "2026-12-19",
     category: "Safety planning",
     priority: "urgent",
-    status: "pending",
+    status: "new",
     officer: "Unassigned",
     description: "Synthetic demonstration report. A user requested a confidential safety-planning follow-up.",
     supportingInfo: "Synthetic data only. No attachments or real personal information are included.",
@@ -74,10 +74,25 @@ function actorName() {
   return window.sessionStorage.getItem("safeher-demo-email") || "Admin demo account";
 }
 
-export function ProtectionManagement({ showToast }: { showToast: (message: string) => void }) {
+export function ProtectionManagement({
+  showToast,
+  onAudit,
+}: {
+  showToast: (message: string) => void;
+  onAudit?: (entry: {
+    category: "protection";
+    action: string;
+    targetId: string;
+    targetName: string;
+    previousStatus?: string;
+    newStatus?: string;
+  }) => void;
+}) {
   const { t } = useTranslation("admin");
   const [reports, setReports] = useState(initialReports);
   const [selectedId, setSelectedId] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [followUp, setFollowUp] = useState("");
   const [change, setChange] = useState<ProposedChange | null>(null);
   const [audit, setAudit] = useState<AuditEntry[]>(() => [{
@@ -92,6 +107,11 @@ export function ProtectionManagement({ showToast }: { showToast: (message: strin
     return <section className="panel admin-access-denied"><h2>{t("protection.accessDenied")}</h2><p>{t("protection.accessDeniedText")}</p></section>;
   }
 
+  const categories = Array.from(new Set(reports.map((r) => r.category)));
+  const visibleReports = reports.filter((r) =>
+    (statusFilter === "all" || r.status === statusFilter)
+    && (categoryFilter === "all" || r.category === categoryFilter),
+  );
   const selectedReport = reports.find((report) => report.id === selectedId);
   const recordAudit = (action: string, reportId: string) => {
     setAudit((entries) => [{
@@ -118,9 +138,23 @@ export function ProtectionManagement({ showToast }: { showToast: (message: strin
     if (change.action === "status") {
       setReports((items) => items.map((item) => item.id === report.id ? { ...item, status: change.value as ProtectionStatus } : item));
       recordAudit(t("protection.statusChanged", { status: t(`protection.status.${change.value}`) }), report.id);
+      onAudit?.({
+        category: "protection",
+        action: "Protection report status updated",
+        targetId: report.id,
+        targetName: report.id,
+        previousStatus: report.status,
+        newStatus: change.value,
+      });
     } else if (change.action === "officer") {
       setReports((items) => items.map((item) => item.id === report.id ? { ...item, officer: change.value } : item));
       recordAudit(t("protection.officerAssigned", { officer: change.value }), report.id);
+      onAudit?.({
+        category: "protection",
+        action: `Protection officer assigned (${change.value})`,
+        targetId: report.id,
+        targetName: report.id,
+      });
     } else {
       const note = change.value.trim();
       if (!note) return;
@@ -129,6 +163,12 @@ export function ProtectionManagement({ showToast }: { showToast: (message: strin
         : item));
       setFollowUp("");
       recordAudit(t("protection.followUpRecorded"), report.id);
+      onAudit?.({
+        category: "protection",
+        action: "Protection follow-up recorded (note withheld for privacy)",
+        targetId: report.id,
+        targetName: report.id,
+      });
     }
 
     setChange(null);
@@ -138,11 +178,11 @@ export function ProtectionManagement({ showToast }: { showToast: (message: strin
   const statusTotals = (status: ProtectionStatus) => reports.filter((report) => report.status === status).length;
   const statItems = [
     { key: "totalReports", value: reports.length, tone: "total" },
-    { key: "pendingReports", value: statusTotals("pending"), tone: "pending" },
+    { key: "newReports", value: statusTotals("new"), tone: "pending" },
     { key: "underReview", value: statusTotals("underReview"), tone: "review" },
     { key: "inProgress", value: statusTotals("inProgress"), tone: "progress" },
     { key: "resolvedReports", value: statusTotals("resolved"), tone: "resolved" },
-    { key: "urgentReports", value: reports.filter((report) => report.priority === "urgent").length, tone: "urgent" },
+    { key: "closedReports", value: statusTotals("closed"), tone: "closed" },
   ];
 
   return <div className="admin-module-stack protection-workspace">
@@ -157,14 +197,30 @@ export function ProtectionManagement({ showToast }: { showToast: (message: strin
     </section>
 
     <section className="panel admin-module-panel">
-      <header className="protection-section-heading"><div><span className="admin-module-eyebrow">{t("protection.userSubmissions")}</span><h3>{t("protection.reports")}</h3></div><span className="admin-result-count">{reports.length} {t("protection.records")}</span></header>
+      <header className="protection-section-heading"><div><span className="admin-module-eyebrow">{t("protection.userSubmissions")}</span><h3>{t("protection.reports")}</h3></div><span className="admin-result-count">{visibleReports.length} {t("protection.records")}</span></header>
+      <div className="admin-module-toolbar">
+        <label className="admin-module-filter"><span>{t("common.status")}</span>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="all">{t("common.all")}</option>
+            {(["new", "underReview", "inProgress", "resolved", "closed"] as ProtectionStatus[]).map((st) => (
+              <option key={st} value={st}>{t(`protection.status.${st}`)}</option>
+            ))}
+          </select>
+        </label>
+        <label className="admin-module-filter"><span>{t("protection.category")}</span>
+          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+            <option value="all">{t("common.all")}</option>
+            {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+          </select>
+        </label>
+      </div>
       <div className="admin-table-scroll">
         <table className="admin-management-table protection-table">
           <thead><tr>
             <th>{t("protection.reportId")}</th><th>{t("protection.submissionDate")}</th><th>{t("protection.category")}</th>
             <th>{t("protection.priorityLabel")}</th><th>{t("common.status")}</th><th>{t("protection.assignedOfficer")}</th><th>{t("common.actions")}</th>
           </tr></thead>
-          <tbody>{reports.map((report) => <tr key={report.id}>
+          <tbody>{visibleReports.map((report) => <tr key={report.id}>
             <td><strong className="protection-report-id">{report.id}</strong></td>
             <td>{formatDate(new Date(`${report.submittedAt}T12:00:00`), { month: "short", day: "numeric", year: "numeric" })}</td>
             <td>{report.category}</td>
@@ -202,13 +258,16 @@ export function ProtectionManagement({ showToast }: { showToast: (message: strin
         </div>
         <div className="protection-controls">
           <label className="admin-field">{t("protection.updateStatus")}<select value={selectedReport.status} onChange={(event) => propose(selectedReport.id, "status", event.target.value)}>
-            <option value="pending">{t("protection.status.pending")}</option><option value="underReview">{t("protection.status.underReview")}</option>
-            <option value="inProgress">{t("protection.status.inProgress")}</option><option value="resolved">{t("protection.status.resolved")}</option>
+            <option value="new">{t("protection.status.new")}</option>
+            <option value="underReview">{t("protection.status.underReview")}</option>
+            <option value="inProgress">{t("protection.status.inProgress")}</option>
+            <option value="resolved">{t("protection.status.resolved")}</option>
+            <option value="closed">{t("protection.status.closed")}</option>
           </select></label>
           <label className="admin-field">{t("protection.assignOfficer")}<select value={selectedReport.officer} onChange={(event) => propose(selectedReport.id, "officer", event.target.value)}>
             <option value="Unassigned">{t("protection.unassigned")}</option>{authorizedOfficers.map((officer) => <option key={officer} value={officer}>{officer}</option>)}
           </select></label>
-          {selectedReport.status === "pending" && <button className="button button-outline protection-review-button" onClick={() => propose(selectedReport.id, "status", "underReview")}>{t("protection.reviewReport")}</button>}
+          {selectedReport.status === "new" && <button className="button button-outline protection-review-button" onClick={() => propose(selectedReport.id, "status", "underReview")}>{t("protection.reviewReport")}</button>}
           <label className="admin-field protection-note-field">{t("protection.recordFollowUp")}<textarea value={followUp} onChange={(event) => setFollowUp(event.target.value)} rows={3} placeholder={t("protection.followUpPlaceholder")} /></label>
           <div className="protection-note-actions"><button className="button button-gold" disabled={!followUp.trim()} onClick={() => propose(selectedReport.id, "note", followUp)}>{t("protection.saveFollowUp")}</button></div>
         </div>

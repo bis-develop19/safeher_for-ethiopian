@@ -9,7 +9,24 @@ import {
   type DemoAccount, type DemoAccountRole, type DemoAccountStatus,
 } from "@safeher/utils";
 
-type Props = { role: DemoAccountRole; showToast: (message: string) => void };
+import type { AdminPortalState, AdminSession } from "./admin-types";
+import { adminActorLabel } from "./admin-store";
+
+type Props = {
+  role: DemoAccountRole;
+  showToast: (message: string) => void;
+  portalState?: AdminPortalState;
+  session?: AdminSession;
+  onAudit?: (entry: {
+    category: "user" | "mentor";
+    action: string;
+    targetId: string;
+    targetName: string;
+    previousStatus?: string;
+    newStatus?: string;
+    details?: string;
+  }) => void;
+};
 type Action = "deactivate" | "suspend" | "activate" | "reactivate";
 type Confirmation = { account: DemoAccount; action: Action } | null;
 
@@ -17,7 +34,7 @@ const makeId = () => `account-action-${Date.now()}-${Math.random().toString(36).
 const displayDate = (value: string, options: Intl.DateTimeFormatOptions) =>
   formatDate(new Date(`${value}T12:00:00`), options);
 
-export function AccountManagement({ role, showToast }: Props) {
+export function AccountManagement({ role, showToast, portalState, session, onAudit }: Props) {
   const { t } = useTranslation("admin");
   const [accounts, setAccounts] = useState(() => readSafeherDemoState().accounts);
   const [activity, setActivity] = useState(() => readSafeherDemoState().accountActivity);
@@ -81,9 +98,20 @@ export function AccountManagement({ role, showToast }: Props) {
         createdAt: new Date().toISOString(),
       }, ...state.accountActivity],
     }));
+    const actor = adminActorLabel(session || null);
+    const previousStatus = confirmation.account.status;
     setAccounts(next.accounts);
     setActivity(next.accountActivity);
     setConfirmation(null);
+    onAudit?.({
+      category: role,
+      action: `Account ${action}d by ${actor}`,
+      targetId: confirmation.account.id,
+      targetName: confirmation.account.name,
+      previousStatus,
+      newStatus: status,
+      details: reason.trim() || undefined,
+    });
     showToast(t("accounts.actionRecorded"));
   };
 
@@ -132,7 +160,7 @@ export function AccountManagement({ role, showToast }: Props) {
     {profile && <div className="admin-modal-backdrop"><section className="admin-modal admin-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="account-profile-title">
       <header className="admin-modal-header"><div><span className="admin-module-eyebrow">{title}</span><h2 id="account-profile-title">{t("accounts.profile")}</h2></div><button className="admin-icon-action" aria-label={t("common.close")} onClick={() => setProfile(null)}><X size={18} /></button></header>
       <div className="admin-profile-card"><span className="admin-person-avatar large">{profile.name.split(/\s+/).map((part: string) => part[0]).slice(0, 2).join("")}</span><div><h3>{profile.name}</h3><span className={`admin-status-badge status-${profile.status}`}>{statusLabel(profile.status)}</span></div></div>
-      <dl className="admin-profile-details"><div><dt>{t("common.email")}</dt><dd>{profile.email}</dd></div><div><dt>{t("common.university")}</dt><dd>{profile.institution}</dd></div><div><dt>{t("accounts.registrationDate")}</dt><dd>{displayDate(profile.registrationDate, { month: "long", day: "numeric", year: "numeric" })}</dd></div>{profile.deactivationReason && <div className="wide"><dt>{t("accounts.reason")}</dt><dd>{profile.deactivationReason}</dd></div>}</dl>
+      <dl className="admin-profile-details"><div><dt>{t("common.email")}</dt><dd>{profile.email}</dd></div><div><dt>{t("common.university")}</dt><dd>{profile.institution}</dd></div><div><dt>{t("accounts.registrationDate")}</dt><dd>{displayDate(profile.registrationDate, { month: "long", day: "numeric", year: "numeric" })}</dd></div>{role === "mentor" && portalState?.mentorMeta[profile.id] && <><div><dt>{t("collab.expertise")}</dt><dd>{portalState.mentorMeta[profile.id].expertise}</dd></div><div><dt>{t("collab.subjects")}</dt><dd>{portalState.mentorMeta[profile.id].subjects}</dd></div><div><dt>{t("collab.qualifications")}</dt><dd>{portalState.mentorMeta[profile.id].qualifications}</dd></div><div><dt>{t("collab.experience")}</dt><dd>{portalState.mentorMeta[profile.id].experienceYears} yrs</dd></div><div className="wide"><dt>{t("mainNav.collaborations")}</dt><dd>{portalState.collaborations.filter((c) => c.mentorId === profile.id).length} {t("collab.records")}</dd></div></>}{profile.deactivationReason && <div className="wide"><dt>{t("accounts.reason")}</dt><dd>{profile.deactivationReason}</dd></div>}</dl>
       <footer className="admin-form-actions"><button className="button button-outline" onClick={() => setProfile(null)}>{t("common.close")}</button></footer>
     </section></div>}
 

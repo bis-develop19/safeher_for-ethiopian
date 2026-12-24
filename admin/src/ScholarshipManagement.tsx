@@ -10,7 +10,23 @@ import {
   type DemoScholarship, type DemoScholarshipStatus,
 } from "@safeher/utils";
 
-type Props = { showToast: (message: string) => void; searchTerm?: string };
+import { Archive } from "lucide-react";
+import type { AdminPortalState } from "./admin-types";
+
+type Props = {
+  showToast: (message: string) => void;
+  searchTerm?: string;
+  portalState?: AdminPortalState;
+  onUpdatePortal?: (updater: (state: AdminPortalState) => AdminPortalState) => void;
+  onAudit?: (entry: {
+    category: "scholarship";
+    action: string;
+    targetId: string;
+    targetName: string;
+    previousStatus?: string;
+    newStatus?: string;
+  }) => void;
+};
 type ScholarshipDraft = Omit<DemoScholarship, "id" | "status" | "createdAt" | "updatedAt">;
 
 const blankDraft = (): ScholarshipDraft => ({
@@ -36,15 +52,19 @@ const today = () => new Date().toISOString().slice(0, 10);
 const displayDate = (value: string, options: Intl.DateTimeFormatOptions) =>
   formatDate(new Date(`${value}T12:00:00`), options);
 
-function scholarshipStatus(scholarship: DemoScholarship, date = today()): DemoScholarshipStatus | "expired" {
+function scholarshipStatus(scholarship: DemoScholarship, date = today(), archived = false): DemoScholarshipStatus | "expired" | "archived" {
+  if (archived) return "archived";
   return scholarship.status === "published" && scholarship.deadline < date ? "expired" : scholarship.status;
 }
 
-export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
+export function ScholarshipManagement({ showToast, searchTerm = "", portalState, onUpdatePortal, onAudit }: Props) {
   const { t } = useTranslation("admin");
   const formRef = useRef<HTMLFormElement>(null);
   const [scholarships, setScholarships] = useState(() => readSafeherDemoState().scholarships);
   const [draft, setDraft] = useState<ScholarshipDraft>(blankDraft);
+  const [targetAudience, setTargetAudience] = useState("");
+  const [benefits, setBenefits] = useState("");
+  const [requiredDocuments, setRequiredDocuments] = useState("");
   const [editingId, setEditingId] = useState("");
   const [preview, setPreview] = useState<DemoScholarship | null>(null);
   const [details, setDetails] = useState<DemoScholarship | null>(null);
@@ -71,13 +91,14 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
   useEffect(() => setQuery(searchTerm), [searchTerm]);
 
   const visibleScholarships = useMemo(() => scholarships.filter((item) => {
-    const status = scholarshipStatus(item);
+    const isArchived = Boolean(portalState?.scholarshipMeta[item.id]?.archived);
+    const status = scholarshipStatus(item, today(), isArchived);
     const matchesText = `${item.title} ${item.organization} ${item.country} ${item.fieldOfStudy}`.toLowerCase().includes(query.toLowerCase());
     const matchesOrganization = item.organization.toLowerCase().includes(organizationFilter.toLowerCase());
     const matchesCategory = categoryFilter === "all" || (item.category || "Scholarship") === categoryFilter;
     const matchesDeadline = !deadlineFilter || item.deadline === deadlineFilter;
     return matchesText && matchesOrganization && matchesCategory && matchesDeadline && (filter === "all" || status === filter);
-  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [categoryFilter, deadlineFilter, filter, organizationFilter, query, scholarships]);
+  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [categoryFilter, deadlineFilter, filter, organizationFilter, portalState?.scholarshipMeta, query, scholarships]);
 
   const updateDraft = (key: keyof ScholarshipDraft, value: string) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -85,6 +106,9 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
 
   const startNew = () => {
     setDraft(blankDraft());
+    setTargetAudience("");
+    setBenefits("");
+    setRequiredDocuments("");
     setEditingId("");
     setEditorOpen(true);
   };
@@ -94,7 +118,11 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
     void status;
     void createdAt;
     void updatedAt;
+    const meta = portalState?.scholarshipMeta[id];
     setDraft({ ...fields, category: scholarship.category || "Scholarship" });
+    setTargetAudience(meta?.targetAudience || "");
+    setBenefits(meta?.benefits || "");
+    setRequiredDocuments(meta?.requiredDocuments || "");
     setEditingId(id);
     setEditorOpen(true);
   };
@@ -113,6 +141,7 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
   };
 
   const saveRecord = (record: DemoScholarship) => {
+    const previous = scholarships.find((item) => item.id === record.id);
     const next = updateSafeherDemoState((state) => ({
       ...state,
       scholarships: [
@@ -121,6 +150,56 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
       ],
     }));
     setScholarships(next.scholarships);
+    if (onUpdatePortal) {
+      onUpdatePortal((state) => ({
+        ...state,
+        scholarshipMeta: {
+          ...state.scholarshipMeta,
+          [record.id]: {
+            scholarshipId: record.id,
+            targetAudience: targetAudience.trim(),
+            benefits: benefits.trim(),
+            requiredDocuments: requiredDocuments.trim(),
+            archived: state.scholarshipMeta[record.id]?.archived || false,
+          },
+        },
+      }));
+    }
+    onAudit?.({
+      category: "scholarship",
+      action: previous ? "Scholarship updated" : "Scholarship created",
+      targetId: record.id,
+      targetName: record.title,
+      previousStatus: previous?.status,
+      newStatus: record.status,
+    });
+  };
+
+  const toggleArchive = (item: DemoScholarship) => {
+    if (!onUpdatePortal) return;
+    const currentlyArchived = Boolean(portalState?.scholarshipMeta[item.id]?.archived);
+    onUpdatePortal((state) => ({
+      ...state,
+      scholarshipMeta: {
+        ...state.scholarshipMeta,
+        [item.id]: {
+          scholarshipId: item.id,
+          targetAudience: state.scholarshipMeta[item.id]?.targetAudience || "",
+          benefits: state.scholarshipMeta[item.id]?.benefits || "",
+          requiredDocuments: state.scholarshipMeta[item.id]?.requiredDocuments || "",
+          archived: !currentlyArchived,
+        },
+      },
+    }));
+    onAudit?.({
+      category: "scholarship",
+      action: currentlyArchived ? "Scholarship unarchived" : "Scholarship archived",
+      targetId: item.id,
+      targetName: item.title,
+      previousStatus: currentlyArchived ? "archived" : item.status,
+      newStatus: currentlyArchived ? item.status : "archived",
+    });
+    showToast(currentlyArchived ? t("scholarships.unarchivedToast") : t("scholarships.archivedToast"));
   };
 
   const commitDraft = () => {
@@ -197,6 +276,14 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
       scholarships: state.scholarships.filter((item) => item.id !== deleteTarget.id),
     }));
     setScholarships(next.scholarships);
+    onAudit?.({
+      category: "scholarship",
+      action: "Scholarship deleted",
+      targetId: deleteTarget.id,
+      targetName: deleteTarget.title,
+      previousStatus: deleteTarget.status,
+      newStatus: "deleted",
+    });
     setDeleteTarget(null);
   };
 
@@ -232,7 +319,7 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
     setDraft(blankDraft());
   };
 
-  const statusLabel = (item: DemoScholarship) => t(`scholarships.${scholarshipStatus(item)}`);
+  const statusLabel = (item: DemoScholarship) => t(`scholarships.${scholarshipStatus(item, today(), Boolean(portalState?.scholarshipMeta[item.id]?.archived))}`);
 
   return <div className="admin-module-stack">
     <header className="admin-module-intro">
@@ -262,6 +349,7 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
             <option value="published">{t("scholarships.published")}</option>
             <option value="draft">{t("scholarships.draft")}</option>
             <option value="expired">{t("scholarships.expired")}</option>
+            <option value="archived">{t("scholarships.archived")}</option>
           </select>
         </label>
         <label className="admin-module-filter"><span>{t("scholarships.deadline")}</span><input className="admin-inline-filter admin-date-filter" type="date" value={deadlineFilter} onChange={(event) => setDeadlineFilter(event.target.value)} /></label>
@@ -275,6 +363,7 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
               <button className="admin-icon-action" aria-label={`${t("scholarships.details")} ${item.title}`} onClick={() => setDetails(item)}><Eye size={15} /></button>
               <button className="admin-icon-action" aria-label={`${t("common.edit")} ${item.title}`} onClick={() => startEdit(item)}><Pencil size={15} /></button>
               {item.status === "published" && <button className="admin-icon-action" aria-label={`${t("scholarships.unpublish")} ${item.title}`} onClick={() => setUnpublishTarget(item)}><EyeOff size={15} /></button>}
+              {onUpdatePortal && <button className="admin-icon-action" aria-label={`${t("scholarships.archive")} ${item.title}`} onClick={() => toggleArchive(item)}><Archive size={15} /></button>}
               <button className="admin-icon-action danger" aria-label={`${t("common.delete")} ${item.title}`} onClick={() => setDeleteTarget(item)}><Trash2 size={15} /></button>
             </div></div>
             <h3>{item.title}</h3>
@@ -294,6 +383,9 @@ export function ScholarshipManagement({ showToast, searchTerm = "" }: Props) {
           <label className="admin-field">{t("scholarships.organization")}<input name="organization" value={draft.organization} onChange={(event) => updateDraft("organization", event.target.value)} required /></label>
           <label className="admin-field admin-field-wide">{t("scholarships.description")}<textarea name="description" rows={3} value={draft.description} onChange={(event) => updateDraft("description", event.target.value)} required /></label>
           <label className="admin-field admin-field-wide">{t("scholarships.eligibility")}<textarea name="eligibility" rows={3} value={draft.eligibility} onChange={(event) => updateDraft("eligibility", event.target.value)} required /></label>
+          <label className="admin-field">{t("scholarships.targetAudience")}<input name="targetAudience" value={targetAudience} onChange={(event) => setTargetAudience(event.target.value)} placeholder={t("scholarships.targetAudiencePlaceholder")} /></label>
+          <label className="admin-field">{t("scholarships.benefits")}<input name="benefits" value={benefits} onChange={(event) => setBenefits(event.target.value)} placeholder={t("scholarships.benefitsPlaceholder")} /></label>
+          <label className="admin-field admin-field-wide">{t("scholarships.requiredDocuments")}<textarea name="requiredDocuments" rows={2} value={requiredDocuments} onChange={(event) => setRequiredDocuments(event.target.value)} placeholder={t("scholarships.requiredDocumentsPlaceholder")} /></label>
           <label className="admin-field">{t("scholarships.country")}<input name="country" value={draft.country} onChange={(event) => updateDraft("country", event.target.value)} required /></label>
           <label className="admin-field">{t("scholarships.studyLevel")}<select value={draft.studyLevel} onChange={(event) => updateDraft("studyLevel", event.target.value as ScholarshipDraft["studyLevel"])}><option value="Undergraduate">{t("scholarships.undergraduate")}</option><option value="Masters">{t("scholarships.masters")}</option><option value="PhD">{t("scholarships.phd")}</option></select></label>
           <label className="admin-field">{t("scholarships.field")}<input value={draft.fieldOfStudy} onChange={(event) => updateDraft("fieldOfStudy", event.target.value)} required /></label>
