@@ -9,10 +9,14 @@
   },
   "dependencies": {
     "@safeher/i18n": "1.0.0",
-    "@safeher/ui": "1.0.0",
     "@safeher/types": "1.0.0",
+    "@safeher/ui": "1.0.0",
     "@safeher/utils": "1.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.6"
   }
 }
