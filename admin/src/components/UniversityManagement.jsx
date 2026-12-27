@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Building2, CheckCircle2, Eye, History, MailPlus, Pencil, Plus, RefreshCw, Search, ShieldAlert, ShieldCheck, UserCheck, UserMinus, X, } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { formatDate } from "@safeher/i18n";
-import { createDemoAccount, updateDemoAccountStatus } from "@safeher/utils";
+import { SafeherApiError, apiRequest, updateDemoAccountStatus } from "@safeher/utils";
+import { getAdminAccessToken } from "../admin-auth";
 import { adminActorLabel, getActiveUniversityAdmin, getUniversityName, makeAdminId, } from "../admin-store";
 const blankUniDraft = () => ({
     name: "",
@@ -13,10 +14,15 @@ const blankUniDraft = () => ({
     contactEmail: "",
     contactPhone: "",
     website: "",
+    status: "active",
 });
 export function UniversityManagement({ mode, portalState, accounts, session, globalSearch, onUpdatePortal, showToast, }) {
     const { t: at } = useTranslation("admin");
     const actor = adminActorLabel(session);
+    const [backendUniversities, setBackendUniversities] = useState([]);
+    const [uniLoading, setUniLoading] = useState(false);
+    const [uniLoadError, setUniLoadError] = useState("");
+    const [uniSaving, setUniSaving] = useState(false);
     const [search, setSearch] = useState(globalSearch);
     const [statusFilter, setStatusFilter] = useState("all");
     const [editingUni, setEditingUni] = useState(null);
@@ -39,23 +45,59 @@ export function UniversityManagement({ mode, portalState, accounts, session, glo
     const [deactivateAdminTarget, setDeactivateAdminTarget] = useState(null);
     const [deactivateReason, setDeactivateReason] = useState("");
     const [deactivateError, setDeactivateError] = useState("");
+    const mapBackendUniversity = (item) => ({
+        id: item.id,
+        name: item.name,
+        code: item.code,
+        location: item.city,
+        region: item.region,
+        description: item.description || "",
+        contactEmail: item.contactEmail || "",
+        contactPhone: item.contactPhone || "",
+        website: item.websiteUrl || "",
+        status: item.status,
+        publishedActivitiesCount: 0,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+    });
+    const loadUniversities = useCallback(async () => {
+        if (session?.tier !== "main")
+            return;
+        setUniLoading(true);
+        setUniLoadError("");
+        try {
+            const token = getAdminAccessToken();
+            const data = await apiRequest("/admin/universities", { token });
+            setBackendUniversities(Array.isArray(data?.universities) ? data.universities.map(mapBackendUniversity) : []);
+        }
+        catch (error) {
+            setUniLoadError(error instanceof SafeherApiError ? error.message : at("auth.serverError"));
+        }
+        finally {
+            setUniLoading(false);
+        }
+    }, [at, session?.tier]);
+    useEffect(() => {
+        void loadUniversities();
+    }, [loadUniversities]);
+    const universitySource = session?.tier === "main" ? backendUniversities : portalState.universities;
     const query = (search || globalSearch).trim().toLowerCase();
     const filteredUniversities = useMemo(() => {
-        return portalState.universities.filter((uni) => {
+        return universitySource.filter((uni) => {
             const admin = getActiveUniversityAdmin(portalState.universityAdmins, uni.id);
             const haystack = `${uni.name} ${uni.code} ${uni.location} ${uni.region} ${admin?.name || ""} ${admin?.email || ""}`.toLowerCase();
             return haystack.includes(query) && (statusFilter === "all" || uni.status === statusFilter);
         });
-    }, [portalState.universities, portalState.universityAdmins, query, statusFilter]);
+    }, [universitySource, portalState.universityAdmins, query, statusFilter]);
     const filteredAdmins = useMemo(() => {
         return portalState.universityAdmins
             .filter((assignment) => {
-            const uniName = getUniversityName(portalState.universities, assignment.universityId);
+            const uniName = getUniversityName(universitySource, assignment.universityId);
             const haystack = `${assignment.name} ${assignment.email} ${assignment.title} ${uniName}`.toLowerCase();
             return haystack.includes(query) && (statusFilter === "all" || assignment.status === statusFilter);
         })
             .sort((a, b) => b.invitedAt.localeCompare(a.invitedAt));
-    }, [portalState.universityAdmins, portalState.universities, query, statusFilter]);
+    }, [portalState.universityAdmins, universitySource, query, statusFilter]);
     const openNewUni = () => {
         setEditingUni(null);
         setUniDraft(blankUniDraft());
@@ -73,136 +115,116 @@ export function UniversityManagement({ mode, portalState, accounts, session, glo
             contactEmail: uni.contactEmail,
             contactPhone: uni.contactPhone,
             website: uni.website,
+            status: uni.status,
         });
         setUniFormError("");
         setUniEditorOpen(true);
     };
-    const saveUniversity = (event) => {
+    const saveUniversity = async (event) => {
         event.preventDefault();
         setUniFormError("");
-        if (!uniDraft.name.trim() || !uniDraft.code.trim() || !uniDraft.location.trim()) {
+        const name = uniDraft.name.trim();
+        const code = uniDraft.code.trim().toUpperCase();
+        const city = uniDraft.location.trim();
+        const region = (uniDraft.region.trim() || city);
+        if (!name || !code || !city) {
             setUniFormError(at("universities.requiredFields"));
+            return;
+        }
+        if (!/^[A-Z0-9_-]{2,20}$/.test(code)) {
+            setUniFormError(at("universities.invalidCode"));
             return;
         }
         if (uniDraft.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(uniDraft.contactEmail.trim())) {
             setUniFormError(at("auth.invalidEmail"));
             return;
         }
-        const now = new Date().toISOString();
-        onUpdatePortal((state) => {
-            if (editingUni) {
-                const updated = {
-                    ...editingUni,
-                    ...uniDraft,
-                    name: uniDraft.name.trim(),
-                    code: uniDraft.code.trim().toUpperCase(),
-                    updatedAt: now,
-                };
-                return {
-                    ...state,
-                    universities: state.universities.map((u) => (u.id === editingUni.id ? updated : u)),
-                    auditLogs: [
-                        {
-                            id: makeAdminId("audit"),
-                            category: "university",
-                            action: "University updated",
-                            actor,
-                            actorTier: session.tier,
-                            targetType: "university",
-                            targetId: updated.id,
-                            targetName: updated.name,
-                            universityId: updated.id,
-                            previousStatus: editingUni.status,
-                            newStatus: updated.status,
-                            at: now,
-                        },
-                        ...state.auditLogs,
-                    ],
-                };
+        setUniSaving(true);
+        try {
+            const token = getAdminAccessToken();
+            const payload = {
+                name,
+                code,
+                city,
+                region,
+                description: uniDraft.description.trim() || null,
+                contactEmail: uniDraft.contactEmail.trim() || null,
+                contactPhone: uniDraft.contactPhone.trim() || null,
+                websiteUrl: uniDraft.website.trim() || null,
+                status: uniDraft.status || "active",
+            };
+            const result = editingUni
+                ? await apiRequest(`/admin/universities/${editingUni.id}`, {
+                    method: "PATCH",
+                    token,
+                    body: JSON.stringify(payload),
+                })
+                : await apiRequest("/admin/universities", {
+                    method: "POST",
+                    token,
+                    body: JSON.stringify(payload),
+                });
+            const saved = result?.university ? mapBackendUniversity(result.university) : null;
+            if (saved) {
+                setBackendUniversities((current) => editingUni
+                    ? current.map((item) => item.id === saved.id ? saved : item)
+                    : [saved, ...current]);
             }
-            const created = {
-                id: makeAdminId("uni"),
-                name: uniDraft.name.trim(),
-                code: uniDraft.code.trim().toUpperCase(),
-                location: uniDraft.location.trim(),
-                region: uniDraft.region.trim() || uniDraft.location.trim(),
-                description: uniDraft.description.trim(),
-                contactEmail: uniDraft.contactEmail.trim(),
-                contactPhone: uniDraft.contactPhone.trim(),
-                website: uniDraft.website.trim(),
-                status: "active",
-                publishedActivitiesCount: 0,
-                createdAt: now,
-                updatedAt: now,
-            };
-            return {
-                ...state,
-                universities: [created, ...state.universities],
-                notifications: [
-                    {
-                        id: makeAdminId("notif"),
-                        scope: "main",
-                        kind: "university",
-                        title: created.name,
-                        body: at("universities.createdAssignNotice"),
-                        createdAt: now,
-                        read: false,
-                    },
-                    ...state.notifications,
-                ],
-                auditLogs: [
-                    {
-                        id: makeAdminId("audit"),
-                        category: "university",
-                        action: "University added",
-                        actor,
-                        actorTier: session.tier,
-                        targetType: "university",
-                        targetId: created.id,
-                        targetName: created.name,
-                        universityId: created.id,
-                        newStatus: "active",
-                        at: now,
-                    },
-                    ...state.auditLogs,
-                ],
-            };
-        });
-        setUniEditorOpen(false);
-        setEditingUni(null);
-        showToast(editingUni ? at("universities.updatedToast") : at("universities.createdToast"));
+            else {
+                await loadUniversities();
+            }
+            setUniEditorOpen(false);
+            setEditingUni(null);
+            showToast(editingUni ? at("universities.updatedToast") : at("universities.createdToast"));
+        }
+        catch (error) {
+            if (error instanceof SafeherApiError && (error.code === "UNIVERSITY_CONFLICT" || error.status === 409)) {
+                setUniFormError(at("universities.conflictError"));
+            }
+            else if (error instanceof SafeherApiError) {
+                setUniFormError(error.message);
+            }
+            else {
+                setUniFormError(at("auth.serverError"));
+            }
+        }
+        finally {
+            setUniSaving(false);
+        }
     };
-    const confirmToggleUniversity = () => {
+    const confirmToggleUniversity = async () => {
         if (!toggleUniTarget)
             return;
         const nextStatus = toggleUniTarget.status === "active" ? "inactive" : "active";
-        const now = new Date().toISOString();
-        onUpdatePortal((state) => ({
-            ...state,
-            universities: state.universities.map((u) => u.id === toggleUniTarget.id ? { ...u, status: nextStatus, updatedAt: now } : u),
-            auditLogs: [
-                {
-                    id: makeAdminId("audit"),
-                    category: "university",
-                    action: nextStatus === "active" ? "University activated" : "University deactivated",
-                    actor,
-                    actorTier: session.tier,
-                    targetType: "university",
-                    targetId: toggleUniTarget.id,
-                    targetName: toggleUniTarget.name,
-                    universityId: toggleUniTarget.id,
-                    previousStatus: toggleUniTarget.status,
-                    newStatus: nextStatus,
-                    at: now,
-                },
-                ...state.auditLogs,
-            ],
-        }));
-        setToggleUniTarget(null);
-        showToast(at("universities.statusUpdatedToast"));
+        setUniSaving(true);
+        try {
+            const token = getAdminAccessToken();
+            const result = await apiRequest(`/admin/universities/${toggleUniTarget.id}`, {
+                method: "PATCH",
+                token,
+                body: JSON.stringify({ status: nextStatus }),
+            });
+            const saved = result?.university ? mapBackendUniversity(result.university) : null;
+            if (saved) {
+                setBackendUniversities((current) => current.map((item) => item.id === saved.id ? saved : item));
+            }
+            else {
+                await loadUniversities();
+            }
+            setToggleUniTarget(null);
+            showToast(at("universities.statusUpdatedToast"));
+        }
+        catch (error) {
+            setUniLoadError(error instanceof SafeherApiError ? error.message : at("auth.serverError"));
+            setToggleUniTarget(null);
+        }
+        finally {
+            setUniSaving(false);
+        }
     };
     const openInviteModal = (universityId) => {
-        const targetId = universityId || portalState.universities[0]?.id || "";
+        const activeUniversities = universitySource.filter((uni) => uni.status === "active");
+        const targetId = universityId || activeUniversities[0]?.id || "";
         setInviteTargetUniId(targetId);
         setInviteName("");
         setInviteEmail("");
@@ -225,38 +247,43 @@ export function UniversityManagement({ mode, portalState, accounts, session, glo
             setInviteError(at("auth.selectUniversityRequired"));
             return;
         }
-        if (!inviteName.trim()
-            || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail.trim())
-            || invitePassword.length < 8
-            || !/^[+]?[0-9\s()-]{7,20}$/.test(invitePhone.trim())) {
+        if (!inviteName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail.trim())) {
             setInviteError(at("universities.inviteValidationError"));
             return;
         }
-        if (currentActiveForInvite && !inviteReplaceReason.trim()) {
-            setInviteError(at("universities.replaceReasonRequired"));
+        if (invitePassword.length < 12) {
+            setInviteError(at("auth.passwordMin"));
+            return;
+        }
+        if (new TextEncoder().encode(invitePassword).length > 72) {
+            setInviteError(at("mentorRegistration.passwordTooLong"));
             return;
         }
         setInviteBusy(true);
         const now = new Date().toISOString();
-        const uniName = getUniversityName(portalState.universities, inviteTargetUniId);
-        const accountId = makeAdminId("uadmin");
+        const uniName = getUniversityName(universitySource, inviteTargetUniId);
         try {
-            await createDemoAccount({
-                id: accountId,
-                name: inviteName.trim(),
-                email: inviteEmail.trim(),
-                password: invitePassword,
-                phone: invitePhone.trim(),
-                role: "university_admin",
-                status: "active",
-                institution: uniName,
-                universityId: inviteTargetUniId,
-            }, currentActiveForInvite?.id);
+            const token = getAdminAccessToken();
+            const result = await apiRequest("/admin/university-admins", {
+                method: "POST",
+                token,
+                body: JSON.stringify({
+                    fullName: inviteName.trim(),
+                    email: inviteEmail.trim().toLowerCase(),
+                    password: invitePassword,
+                    universityId: inviteTargetUniId,
+                    jobTitle: inviteTitle.trim() || "University Admin",
+                }),
+            });
+            const createdUser = result?.user;
+            if (!createdUser?.id) {
+                throw new SafeherApiError(500, "INVALID_RESPONSE", at("auth.serverError"));
+            }
             const created = {
-                id: accountId,
+                id: createdUser.id,
                 universityId: inviteTargetUniId,
-                name: inviteName.trim(),
-                email: inviteEmail.trim(),
+                name: createdUser.fullName,
+                email: createdUser.email,
                 title: inviteTitle.trim() || "University Admin",
                 status: "active",
                 invitedBy: actor,
@@ -279,48 +306,24 @@ export function UniversityManagement({ mode, portalState, accounts, session, glo
                 return {
                     ...state,
                     universityAdmins: [created, ...updatedAdmins],
-                notifications: [
-                    {
-                        id: makeAdminId("notif"),
-                        scope: "main",
-                        kind: "invitation",
-                        title: at("universities.invitationCreatedTitle"),
-                        body: `${created.name} (${uniName}) — ${at("universities.awaitingSetup")}`,
-                        createdAt: now,
-                        read: false,
-                    },
-                    ...state.notifications,
-                ],
-                auditLogs: [
-                    {
-                        id: makeAdminId("audit"),
-                        category: "university-admin",
-                        action: currentActiveForInvite
-                            ? "Replacement University Admin created"
-                            : "University Admin created",
-                        actor,
-                        actorTier: session.tier,
-                        targetType: "university-admin",
-                        targetId: created.id,
-                        targetName: `${created.name} (${uniName})`,
-                        universityId: inviteTargetUniId,
-                        newStatus: "active",
-                        details: currentActiveForInvite
-                            ? `Will replace ${currentActiveForInvite.name} upon activation. Reason: ${inviteReplaceReason.trim()}`
-                            : inviteNote.trim() || undefined,
-                        at: now,
-                    },
-                    ...state.auditLogs,
-                ],
                 };
             });
             setInviteOpen(false);
             showToast(at("universities.invitationCreatedToast"));
         }
         catch (error) {
-            setInviteError(error instanceof Error && error.message === "DUPLICATE_EMAIL"
-                ? at("mentorRegistration.emailDuplicate")
-                : at("universities.inviteValidationError"));
+            if (error instanceof SafeherApiError && (error.code === "ACCOUNT_CONFLICT" || error.status === 409)) {
+                setInviteError(at("universities.adminConflictError"));
+            }
+            else if (error instanceof SafeherApiError && error.code === "UNIVERSITY_NOT_FOUND") {
+                setInviteError(at("mentorRegistration.universityInactive"));
+            }
+            else if (error instanceof SafeherApiError) {
+                setInviteError(error.message);
+            }
+            else {
+                setInviteError(at("universities.inviteValidationError"));
+            }
         }
         finally {
             setInviteBusy(false);
@@ -474,8 +477,10 @@ export function UniversityManagement({ mode, portalState, accounts, session, glo
 
       <p className="admin-demo-notice">
         <ShieldAlert size={15}/>
-        {at("universities.singleAdminRuleNotice")} {at("common.demo")}
+        {at("universities.singleAdminRuleNotice")}
       </p>
+
+      {uniLoadError && <p className="admin-auth-error" role="alert">{uniLoadError}</p>}
 
       <section className="panel admin-module-panel">
         <div className="admin-module-toolbar">
@@ -505,7 +510,7 @@ export function UniversityManagement({ mode, portalState, accounts, session, glo
           </strong>
         </div>
 
-        {mode === "universities" ? (filteredUniversities.length ? (<div className="admin-table-scroll">
+        {mode === "universities" ? (uniLoading ? (<div className="admin-empty-state"><p>{at("common.loading")}</p></div>) : filteredUniversities.length ? (<div className="admin-table-scroll">
               <table className="admin-management-table">
                 <thead>
                   <tr>
@@ -696,13 +701,20 @@ export function UniversityManagement({ mode, portalState, accounts, session, glo
                 <input type="url" value={uniDraft.website} onChange={(e) => setUniDraft((d) => ({ ...d, website: e.target.value }))} placeholder="https://"/>
               </label>
               <label className="admin-field admin-field-wide">
+                {at("common.status")}
+                <select value={uniDraft.status} onChange={(e) => setUniDraft((d) => ({ ...d, status: e.target.value }))}>
+                  <option value="active">{at("accounts.active")}</option>
+                  <option value="inactive">{at("accounts.inactive")}</option>
+                </select>
+              </label>
+              <label className="admin-field admin-field-wide">
                 {at("scholarships.description")}
                 <textarea rows={3} value={uniDraft.description} onChange={(e) => setUniDraft((d) => ({ ...d, description: e.target.value }))}/>
               </label>
               {uniFormError && <p className="admin-field-error admin-field-wide" role="alert">{uniFormError}</p>}
               <div className="admin-form-actions">
-                <button type="button" className="button button-outline" onClick={() => setUniEditorOpen(false)}>{at("common.cancel")}</button>
-                <button type="submit" className="button button-gold">{at("common.save")}</button>
+                <button type="button" className="button button-outline" onClick={() => setUniEditorOpen(false)} disabled={uniSaving}>{at("common.cancel")}</button>
+                <button type="submit" className="button button-gold" disabled={uniSaving}>{uniSaving ? at("common.loading") : at("common.save")}</button>
               </div>
             </form>
           </section>
@@ -807,7 +819,7 @@ export function UniversityManagement({ mode, portalState, accounts, session, glo
               <label className="admin-field admin-field-wide">
                 {at("universities.name")}
                 <select value={inviteTargetUniId} onChange={(e) => setInviteTargetUniId(e.target.value)} required>
-                  {portalState.universities.map((uni) => (<option key={uni.id} value={uni.id}>{uni.name} ({uni.code})</option>))}
+                  {universitySource.filter((uni) => uni.status === "active").map((uni) => (<option key={uni.id} value={uni.id}>{uni.name} ({uni.code})</option>))}
                 </select>
               </label>
               {currentActiveForInvite && (<div className="admin-field admin-field-wide admin-inline-callout">
@@ -823,7 +835,7 @@ export function UniversityManagement({ mode, portalState, accounts, session, glo
               </label>
               <label className="admin-field">
                 {at("auth.passwordLabel")}
-                <input type="password" value={invitePassword} onChange={(e) => setInvitePassword(e.target.value)} autoComplete="new-password" minLength={8} required/>
+                <input type="password" value={invitePassword} onChange={(e) => setInvitePassword(e.target.value)} autoComplete="new-password" minLength={12} required/>
               </label>
               <label className="admin-field">
                 {at("mentorRegistration.phone")}

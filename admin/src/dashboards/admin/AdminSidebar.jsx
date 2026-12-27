@@ -8,6 +8,7 @@ export function AdminSidebar({ tier, assignedUniversityName, activeSection, unre
         { section: "dashboard", label: at("mainNav.dashboard"), icon: LayoutDashboard },
         { section: "universities", label: at("mainNav.universities"), icon: Building2 },
         { section: "university-admins", label: at("mainNav.universityAdmins"), icon: UserCheck },
+        { section: "mentor-registration", label: at("uniNav.registerMentor"), icon: MailPlus },
         { section: "users", label: at("mainNav.users"), icon: Users },
         { section: "collaborations", label: at("mainNav.collaborations"), icon: Handshake },
         { section: "scholarships", label: at("mainNav.scholarships"), icon: BriefcaseBusiness },

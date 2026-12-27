@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Building2, CalendarDays, Check, ClipboardCheck, C
 import { useTranslation } from "react-i18next";
 import { DashboardHeader, SafeherLogo } from "@safeher/ui";
 import i18n, { changeLanguage, formatDate, formatNumber, formatTime, supportedLanguages } from "@safeher/i18n";
-import { authenticateDemoAccount, findDemoAccountByEmail, findDemoAccountById, safeherDemoStateEvent } from "@safeher/utils";
+import { SafeherApiError, clearLegacyDemoAuthStorage, fetchCurrentMentorProfile, restoreAuthSession, signInWithPassword, signOutSession, updateCurrentMentorProfile, updateCurrentUserProfile } from "@safeher/utils";
 import { initialAssessments, initialConversations, initialCourses, initialLessons, initialMaterials, initialNotifications, initialSessions, initialStudents, } from "./mentor-data";
 import { isMentorPath, mentorNavigation, mentorPath, sectionFromPath } from "./routes";
 import { mentorTranslations } from "./mentor-translations";
@@ -33,15 +33,17 @@ export function App() {
     const { t: mt, i18n } = useTranslation("mentor");
     const { t } = useTranslation();
     const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
-    const [role, setRole] = useState(() => sessionStorage.getItem("safeher-mentor-demo-role"));
-    const [email, setEmail] = useState(() => sessionStorage.getItem("safeher-mentor-demo-email") || "mentor@example.org");
-    const [accountId, setAccountId] = useState(() => sessionStorage.getItem("safeher-mentor-demo-account-id") || "");
-    const [demoAccountStatus, setDemoAccountStatus] = useState();
-    const [mentorName, setMentorName] = useState(() => sessionStorage.getItem("safeher-mentor-demo-name") || "Dr. Hana Bekele");
-    const [assignedUniversity, setAssignedUniversity] = useState(() => {
-        const account = findDemoAccountById(sessionStorage.getItem("safeher-mentor-demo-account-id") || "");
-        return account?.universityId ? { id: account.universityId, name: account.institution } : null;
-    });
+    const [authUser, setAuthUser] = useState(null);
+    const [authLoading, setAuthLoading] = useState(true);
+    const [authBusy, setAuthBusy] = useState(false);
+    const [authError, setAuthError] = useState("");
+    const role = authUser?.roles?.includes("mentor") ? "mentor" : null;
+    const email = authUser?.email || "";
+    const demoAccountStatus = authUser?.status;
+    const mentorName = authUser?.fullName || "";
+    const assignedUniversity = authUser?.universityId
+        ? { id: authUser.universityId, name: authUser.universityName || "" }
+        : null;
     const [search, setSearch] = useState("");
     const [mobileNav, setMobileNav] = useState(false);
     const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -92,46 +94,93 @@ export function App() {
         return () => window.removeEventListener("popstate", syncPath);
     }, []);
     useEffect(() => {
-        if (assignedUniversity) {
+        clearLegacyDemoAuthStorage();
+        let active = true;
+        restoreAuthSession("mentor", "mentor")
+            .then((restored) => {
+            if (active) {
+                setAuthUser(restored);
+                if (restored) {
+                    setProfile((current) => ({
+                        ...current,
+                        name: restored.fullName || current.name,
+                        university: restored.universityName || current.university,
+                    }));
+                }
+            }
+        })
+            .catch(() => {
+            if (active)
+                setAuthUser(null);
+        })
+            .finally(() => {
+            if (active)
+                setAuthLoading(false);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
+    useEffect(() => {
+        if (!role)
+            return;
+        let active = true;
+        fetchCurrentMentorProfile()
+            .then((mentorProfile) => {
+            if (!active || !mentorProfile)
+                return;
+            setProfile((current) => ({
+                ...current,
+                bio: mentorProfile.bio ?? current.bio,
+                qualifications: mentorProfile.qualifications ?? current.qualifications,
+                expertise: mentorProfile.expertise ?? current.expertise,
+                experience: mentorProfile.experienceYears !== null && mentorProfile.experienceYears !== undefined
+                    ? String(mentorProfile.experienceYears)
+                    : current.experience,
+            }));
+        })
+            .catch(() => {
+            // Keep existing defaults if mentor profile details are empty or unreachable.
+        });
+        return () => {
+            active = false;
+        };
+    }, [role]);
+    useEffect(() => {
+        if (assignedUniversity?.name) {
             setProfile((current) => ({ ...current, university: assignedUniversity.name }));
         }
-    }, [assignedUniversity]);
+    }, [assignedUniversity?.name]);
     useEffect(() => {
-        const syncAccountStatus = () => {
-            const account = role === "mentor" && accountId
-                ? findDemoAccountById(accountId)
-                : undefined;
-            if (role === "mentor" && (!account || account.role !== "mentor" || account.status !== "active")) {
-                sessionStorage.removeItem("safeher-mentor-demo-role");
-                sessionStorage.removeItem("safeher-mentor-demo-email");
-                sessionStorage.removeItem("safeher-mentor-demo-name");
-                sessionStorage.removeItem("safeher-mentor-demo-account-id");
-                setRole(null);
-                setAccountId("");
-                setEmail("");
-                setMentorName("");
-                setAssignedUniversity(null);
-                setDemoAccountStatus(account?.status);
-                return;
+        if (!authUser)
+            return;
+        let active = true;
+        const verify = async () => {
+            try {
+                const current = await restoreAuthSession("mentor", "mentor");
+                if (active && !current) {
+                    setAuthUser(null);
+                }
             }
-            setDemoAccountStatus(account?.status);
-            if (account) {
-                setEmail(account.email);
-                setMentorName(account.name);
+            catch {
+                // Transient error; leave session intact.
             }
-            setAssignedUniversity(account?.universityId
-                ? { id: account.universityId, name: account.institution }
-                : null);
         };
-        syncAccountStatus();
-        window.addEventListener(safeherDemoStateEvent, syncAccountStatus);
-        window.addEventListener("storage", syncAccountStatus);
+        const interval = window.setInterval(verify, 60_000);
+        const onVisibility = () => {
+            if (document.visibilityState === "visible")
+                verify();
+        };
+        document.addEventListener("visibilitychange", onVisibility);
         return () => {
-            window.removeEventListener(safeherDemoStateEvent, syncAccountStatus);
-            window.removeEventListener("storage", syncAccountStatus);
+            active = false;
+            window.clearInterval(interval);
+            document.removeEventListener("visibilitychange", onVisibility);
         };
-    }, [accountId, role]);
+    }, [authUser]);
     useEffect(() => {
+        if (authLoading)
+            return;
         if (!role && route !== "sign-in") {
             const requestedPath = window.location.pathname;
             const safeNextPath = isMentorPath(requestedPath) ? requestedPath : mentorPath("dashboard");
@@ -145,7 +194,7 @@ export function App() {
         else if (role === "mentor" && !route && isMentorPath(currentPath)) {
             navigate(mentorPath("dashboard"));
         }
-    }, [currentPath, role, route]);
+    }, [authLoading, currentPath, role, route]);
     useEffect(() => {
         if (!toast)
             return;
@@ -154,52 +203,60 @@ export function App() {
     }, [toast]);
     const signIn = async (event) => {
         event.preventDefault();
+        setAuthError("");
         const formData = new FormData(event.currentTarget);
         const nextEmail = String(formData.get("email") || "").trim();
         const password = String(formData.get("password") || "");
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
-            showToast(mt("form.invalidEmail"));
+            setAuthError(mt("form.invalidEmail"));
             return;
         }
-        if (password.length < 8) {
-            showToast(mt("form.passwordHint"));
+        if (!password) {
+            setAuthError(mt("form.invalidCredentials"));
             return;
         }
-        const candidate = findDemoAccountByEmail(nextEmail);
-        if (candidate?.role === "mentor" && candidate.status !== "active") {
-            showToast(mt("form.inactiveAccount"));
-            return;
+        setAuthBusy(true);
+        try {
+            const user = await signInWithPassword("mentor", nextEmail, password, "mentor");
+            setAuthUser(user);
+            setProfile((current) => ({
+                ...current,
+                name: user.fullName || current.name,
+                university: user.universityName || current.university,
+            }));
+            const requestedPath = new URLSearchParams(window.location.search).get("next");
+            navigate(requestedPath && isMentorPath(requestedPath) ? requestedPath : mentorPath("dashboard"));
         }
-        const account = await authenticateDemoAccount(nextEmail, password, "mentor");
-        if (!account) {
-            showToast(mt("form.invalidCredentials"));
-            return;
+        catch (error) {
+            if (error instanceof SafeherApiError && error.status === 403) {
+                setAuthError(mt("access.body"));
+            }
+            else if (error instanceof SafeherApiError && error.status === 429) {
+                setAuthError(t("rateLimitedError"));
+            }
+            else if (error instanceof SafeherApiError && error.status === 0) {
+                setAuthError(t("serverUnavailableError"));
+            }
+            else {
+                setAuthError(mt("form.invalidCredentials"));
+            }
         }
-        sessionStorage.setItem("safeher-mentor-demo-role", "mentor");
-        sessionStorage.setItem("safeher-mentor-demo-email", account.email);
-        sessionStorage.setItem("safeher-mentor-demo-name", account.name);
-        sessionStorage.setItem("safeher-mentor-demo-account-id", account.id);
-        setAccountId(account.id);
-        setEmail(account.email);
-        setMentorName(account.name);
-        setAssignedUniversity(account.universityId
-            ? { id: account.universityId, name: account.institution }
-            : null);
-        setRole("mentor");
-        const requestedPath = new URLSearchParams(window.location.search).get("next");
-        navigate(requestedPath && isMentorPath(requestedPath) ? requestedPath : mentorPath("dashboard"));
+        finally {
+            setAuthBusy(false);
+        }
     };
-    const signOut = () => {
+    const signOut = async () => {
         const requestedPath = window.location.pathname;
         const returnPath = isMentorPath(requestedPath) && !requestedPath.endsWith("/sign-in")
             ? requestedPath
             : mentorPath("dashboard");
-        sessionStorage.removeItem("safeher-mentor-demo-role");
-        sessionStorage.removeItem("safeher-mentor-demo-email");
-        sessionStorage.removeItem("safeher-mentor-demo-name");
-        sessionStorage.removeItem("safeher-mentor-demo-account-id");
-        setAccountId("");
-        setRole(null);
+        try {
+            await signOutSession("mentor");
+        }
+        catch {
+            // Token cleared locally.
+        }
+        setAuthUser(null);
         navigate(`${mentorPath("sign-in")}?next=${encodeURIComponent(returnPath)}`);
     };
     const courseTitle = (course) => course.titleKey ? mt(course.titleKey) : course.title;
@@ -381,6 +438,9 @@ export function App() {
         return matchesSearch && (studentFilter === "all" || (studentFilter === "needsSupport" ? student.needsSupport : !student.needsSupport));
     }), [authorizedStudents, search, studentFilter]);
     const visibleCourses = useMemo(() => authorizedCourses.filter((course) => `${courseTitle(course)} ${course.department}`.toLowerCase().includes(search.toLowerCase())), [authorizedCourses, search, i18n.resolvedLanguage]);
+    if (authLoading) {
+        return <div className="mentor-auth-loading" aria-live="polite">{mt("common.loading")}</div>;
+    }
     if (role && role !== "mentor") {
         return <AccessDenied onSignOut={signOut} t={mt}/>;
     }
@@ -388,11 +448,9 @@ export function App() {
         return <div className="mentor-auth-loading" aria-live="polite">{mt("common.loading")}</div>;
     }
     if (!role && route === "sign-in") {
-        return <MentorSignIn onSubmit={signIn} onHome={() => navigate(mentorPath("dashboard"))} message={toast} t={mt}/>;
+        return <MentorSignIn onSubmit={signIn} onHome={() => navigate(mentorPath("dashboard"))} message={authError || toast} busy={authBusy} t={mt}/>;
     }
-    if (!assignedUniversity) {
-        return <AccessDenied onSignOut={signOut} t={mt}/>;
-    }
+    const universityLabel = assignedUniversity?.name || "—";
     const pageTitle = mt(`nav.${activeSection}`);
     const page = renderPage();
     function renderPage() {
@@ -439,7 +497,7 @@ export function App() {
         return <div className="mentor-page-stack">
       <section className="mentor-welcome">
         <div><span className="mentor-eyebrow">{mt("overview.eyebrow")}</span><h2>{mt("overview.greeting", { name: mentorName === "Mentor" ? mt("profile.roleMentor") : mentorName })}</h2><p>{mt("overview.subtitle")}</p></div>
-        <div className="mentor-assigned-university"><Building2 size={18}/><span>{mt("profile.assignedUniversity")}</span><strong>{assignedUniversity.name}</strong></div>
+        <div className="mentor-assigned-university"><Building2 size={18}/><span>{mt("profile.assignedUniversity")}</span><strong>{universityLabel}</strong></div>
         <button className="button button-gold" onClick={() => openModal("session")}><Plus size={16}/> {mt("sessions.new")}</button>
       </section>
       <div className="mentor-stat-grid">{stats.map(({ label, value, icon: Icon, tone }) => <article className="mentor-stat-card" key={label}><span className={`mentor-stat-icon ${tone}`}><Icon size={18}/></span><span className="mentor-stat-label">{label}</span><strong>{value}</strong><small>{mt("common.showingDemo")}</small></article>)}</div>
@@ -553,30 +611,48 @@ export function App() {
     </div>;
     }
     function renderProfile() {
-        const saveProfile = (event) => {
+        const saveProfile = async (event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
-            setProfile({
-                name: String(data.get("name") || profile.name),
-                university: assignedUniversity.name,
-                department: String(data.get("department") || ""),
-                bio: String(data.get("bio") || ""),
-                qualifications: String(data.get("qualifications") || ""),
-                expertise: String(data.get("expertise") || ""),
-                subjects: String(data.get("subjects") || ""),
-                experience: String(data.get("experience") || ""),
-                links: String(data.get("links") || ""),
-            });
-            setMentorName(String(data.get("name") || mentorName));
-            showToast(mt("toast.saved"));
+            const nextName = String(data.get("name") || profile.name).trim();
+            const nextBio = String(data.get("bio") || "").trim();
+            const nextQualifications = String(data.get("qualifications") || "").trim();
+            const nextExpertise = String(data.get("expertise") || "").trim();
+            const nextExperience = String(data.get("experience") || "").trim();
+            const parsedExperience = nextExperience === "" ? null : Number(nextExperience);
+            try {
+                const updatedUser = await updateCurrentUserProfile("mentor", { fullName: nextName });
+                await updateCurrentMentorProfile({
+                    bio: nextBio || null,
+                    qualifications: nextQualifications || null,
+                    expertise: nextExpertise || null,
+                    experienceYears: Number.isInteger(parsedExperience) && parsedExperience >= 0 ? parsedExperience : null,
+                });
+                setAuthUser(updatedUser);
+                setProfile({
+                    name: updatedUser.fullName,
+                    university: universityLabel,
+                    department: String(data.get("department") || ""),
+                    bio: nextBio,
+                    qualifications: nextQualifications,
+                    expertise: nextExpertise,
+                    subjects: String(data.get("subjects") || ""),
+                    experience: nextExperience,
+                    links: String(data.get("links") || ""),
+                });
+                showToast(mt("toast.saved"));
+            }
+            catch {
+                showToast(t("registrationUnavailableError"));
+            }
         };
         return <div className="mentor-page-stack">
       <PageIntro eyebrow={mt("nav.profile")} title={mt("profile.title")} description={mt("profile.verification")}/>
-      <section className="mentor-panel"><div className="mentor-profile-banner"><Avatar name={profile.name}/><div><h2>{profile.name}</h2><p>{profile.university} · {localizedText(profile.department)}</p><StatusBadge status="approved" t={mt}/> <span className="mentor-role-chip">{mt("profile.verified")}</span></div>      <span className="mentor-role-chip">{mt("profile.roleMentor")}</span></div>
+      <section className="mentor-panel"><div className="mentor-profile-banner"><Avatar name={profile.name}/><div><h2>{profile.name}</h2><p>{universityLabel} · {localizedText(profile.department)}</p><StatusBadge status="approved" t={mt}/> <span className="mentor-role-chip">{mt("profile.verified")}</span></div>      <span className="mentor-role-chip">{mt("profile.roleMentor")}</span></div>
         <form className="mentor-form-grid" onSubmit={saveProfile}>
           <Field label={mt("common.name")}><input name="name" required defaultValue={profile.name}/></Field>
           <Field label={mt("common.email")}><input type="email" name="email" value={email} readOnly/></Field>
-          <Field label={mt("common.university")}><input name="university" required defaultValue={assignedUniversity.name} readOnly/></Field>
+          <Field label={mt("common.university")}><input name="university" value={universityLabel} readOnly/></Field>
           <Field label={mt("common.department")}><input name="department" required defaultValue={localizedText(profile.department)}/></Field>
           <Field label={mt("profile.qualifications")}><input name="qualifications" defaultValue={localizedText(profile.qualifications)}/></Field>
           <Field label={mt("profile.experience")}><input name="experience" type="number" min="0" defaultValue={profile.experience}/></Field>
@@ -640,7 +716,7 @@ export function App() {
     {mobileNav && <button className="mobile-backdrop" aria-label={mt("common.close")} onClick={() => setMobileNav(false)}/>}
     <aside className={`sidebar sidebar-mentor ${mobileNav ? "sidebar-open" : ""}`}>
       <SafeherLogo onClick={() => navigate("dashboard")}/>
-      <div className="workspace-switch"><span className="workspace-icon">M</span><span><b>{mt("nav.workspace")}</b><small>{assignedUniversity.name}</small></span></div>
+      <div className="workspace-switch"><span className="workspace-icon">M</span><span><b>{mt("nav.workspace")}</b><small>{universityLabel}</small></span></div>
       <nav className="side-nav" aria-label={mt("nav.workspace")}><span className="nav-caption">{mt("nav.workspace")}</span>{mentorNavigation.map(({ section, labelKey, icon: Icon }) => <button key={section} className={`nav-item ${activeSection === section ? "nav-active" : ""}`} onClick={() => navigate(section)}><Icon size={17} strokeWidth={1.8}/><span>{mt(labelKey)}</span>{section === "notifications" && unreadCount > 0 && <span className="nav-live-dot"/>}</button>)}</nav>
       <div className="sidebar-bottom"><div className="sidebar-quote"><Sparkles size={16}/><p>{mt("common.scope")}</p><small>{mt("common.showingDemo")}</small></div><button className="nav-item signout-item" onClick={signOut}><LogOut size={17}/><span>{t("signOut")}</span></button><div className="sidebar-legal">SAFEHER · {t("slogan")}</div></div>
     </aside>
@@ -652,11 +728,11 @@ export function App() {
     {toast && <div className="toast-message" role="status">{toast}</div>}
   </div>;
 }
-function MentorSignIn({ onSubmit, onHome, message, t }) {
-    return <main className="mentor-auth-page"><section className="mentor-auth-card"><SafeherLogo className="mentor-auth-logo" onClick={onHome}/><span className="mentor-eyebrow">{t("nav.workspace")}</span><h1>{t("profile.title")}</h1><p>{t("overview.subtitle")}</p><form onSubmit={onSubmit}><Field label={t("form.email")}><input name="email" type="email" required autoComplete="email" defaultValue="mentor@example.org"/></Field><Field label={t("form.password")}><input name="password" type="password" required minLength={8} autoComplete="current-password" placeholder={t("form.passwordHint")}/></Field>{message && <p className="form-error" role="alert">{message}</p>}<button className="button button-primary full-width" type="submit">{t("nav.dashboard")} <ArrowRight size={15}/></button></form><p className="mentor-auth-demo"><ShieldCheck size={15}/> {t("common.demoAuth")}</p></section></main>;
+function MentorSignIn({ onSubmit, onHome, message, busy, t }) {
+    return <main className="mentor-auth-page"><section className="mentor-auth-card"><SafeherLogo className="mentor-auth-logo" onClick={onHome}/><span className="mentor-eyebrow">{t("nav.workspace")}</span><h1>{t("profile.title")}</h1><p>{t("overview.subtitle")}</p><form onSubmit={onSubmit} noValidate><Field label={t("form.email")}><input name="email" type="email" required autoComplete="email" placeholder="mentor@example.org"/></Field><Field label={t("form.password")}><input name="password" type="password" required autoComplete="current-password" placeholder={t("form.passwordHint")}/></Field>{message && <p className="form-error" role="alert">{message}</p>}<button className="button button-primary full-width" type="submit" disabled={busy}>{busy ? t("common.loading") : t("nav.dashboard")} <ArrowRight size={15}/></button></form><p className="mentor-auth-demo"><ShieldCheck size={15}/> {t("profile.verification")}</p></section></main>;
 }
 function AccessDenied({ onSignOut, t }) {
-    return <main className="mentor-auth-page"><section className="mentor-auth-card"><SafeherLogo className="mentor-auth-logo" onClick={onSignOut}/><span className="mentor-eyebrow">{t("nav.workspace")}</span><h1>{t("access.denied")}</h1><p>{t("access.body")}</p><button className="button button-primary full-width" onClick={onSignOut}>{t("access.switchAccount")}</button><p className="mentor-auth-demo"><ShieldCheck size={15}/> {t("common.demoAuth")}</p></section></main>;
+    return <main className="mentor-auth-page"><section className="mentor-auth-card"><SafeherLogo className="mentor-auth-logo" onClick={onSignOut}/><span className="mentor-eyebrow">{t("nav.workspace")}</span><h1>{t("access.denied")}</h1><p>{t("access.body")}</p><button className="button button-primary full-width" onClick={onSignOut}>{t("access.switchAccount")}</button></section></main>;
 }
 function PageIntro({ eyebrow, title, description, action }) {
     return <div className="mentor-page-intro"><div><span className="mentor-eyebrow">{eyebrow}</span><h2>{title}</h2>{description && <p>{description}</p>}</div>{action && <div className="mentor-page-action">{action}</div>}</div>;

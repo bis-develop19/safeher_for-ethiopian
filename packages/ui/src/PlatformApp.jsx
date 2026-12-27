@@ -6,7 +6,7 @@ import { formatDate, formatNumber, formatTime } from "@safeher/i18n";
 import { SafeherLogo } from "./SafeherLogo";
 import { OpportunityIcon, SectionHeading } from "./DashboardPrimitives";
 import { courses, extensions, mentorStudents, opportunities, pillars } from "./data";
-import { authenticateDemoAccount, createDemoAccount, currentRoute, entryFor, findDemoAccountByEmail, findDemoAccountById, formatName, isProtectedRoute, navigate, readSafeherDemoState, readSafeherUniversities, roleLabel, safeherDemoStateEvent, safeherUniversityEvent, } from "@safeher/utils";
+import { SafeherApiError, clearLegacyDemoAuthStorage, currentRoute, entryFor, fetchActiveUniversities, formatName, isProtectedRoute, navigate, readSafeherDemoState, registerUserAccount, restoreAuthSession, roleLabel, safeherDemoStateEvent, signInWithPassword, signOutSession, updateCurrentUserProfile, } from "@safeher/utils";
 export function PlatformApp({ config, components }) {
     const { application, routes } = { application: config.role, routes: config.routes };
     const { t, i18n } = useTranslation();
@@ -17,15 +17,38 @@ export function PlatformApp({ config, components }) {
     const [modal, setModal] = useState(null);
     const [toast, setToast] = useState("");
     const [notificationsOpen, setNotificationsOpen] = useState(false);
-    const [userEmail, setUserEmail] = useState(() => sessionStorage.getItem("safeher-demo-email") || "abeba@example.org");
-    const [displayName, setDisplayName] = useState(() => sessionStorage.getItem("safeher-demo-name") || "");
-    const [studentUniversity, setStudentUniversity] = useState(() => {
-        const account = findDemoAccountById(sessionStorage.getItem("safeher-demo-account-id") || "");
-        return account?.universityId ? { id: account.universityId, name: account.institution } : null;
-    });
+    const [authUser, setAuthUser] = useState(null);
+    const [authLoading, setAuthLoading] = useState(true);
     const [saved, setSaved] = useState([]);
     const [filter, setFilter] = useState("all");
     const [demoState, setDemoState] = useState(readSafeherDemoState);
+    const userEmail = authUser?.email || "";
+    const displayName = authUser?.fullName || "";
+    const studentUniversity = authUser?.universityId
+        ? { id: authUser.universityId, name: authUser.universityName || "" }
+        : null;
+    const authRole = authUser?.roles?.includes(application) ? application : (authUser?.roles?.[0] || null);
+    const modeRole = application;
+    useEffect(() => {
+        clearLegacyDemoAuthStorage();
+        let active = true;
+        restoreAuthSession(application, application)
+            .then((restored) => {
+            if (active)
+                setAuthUser(restored);
+        })
+            .catch(() => {
+            if (active)
+                setAuthUser(null);
+        })
+            .finally(() => {
+            if (active)
+                setAuthLoading(false);
+        });
+        return () => {
+            active = false;
+        };
+    }, [application]);
     useEffect(() => {
         const syncDemoState = () => setDemoState(readSafeherDemoState());
         window.addEventListener(safeherDemoStateEvent, syncDemoState);
@@ -49,22 +72,37 @@ export function PlatformApp({ config, components }) {
             window.removeEventListener("safeher:admin-module-change", updateLocationSearch);
         };
     }, []);
-    const authRole = sessionStorage.getItem("safeher-demo-role") || null;
-    const modeRole = application;
     useEffect(() => {
-        if (authRole !== "user")
+        if (!authUser)
             return;
-        const account = findDemoAccountById(sessionStorage.getItem("safeher-demo-account-id") || "");
-        if (!account || account.role !== "user" || account.status !== "active")
-            return;
-        const university = account.universityId
-            ? { id: account.universityId, name: account.institution }
-            : null;
-        setStudentUniversity(university);
-        sessionStorage.setItem("safeher-demo-university-id", account.universityId || "");
-        sessionStorage.setItem("safeher-demo-university-name", account.institution || "");
-    }, [authRole, demoState]);
+        let active = true;
+        const verifySession = async () => {
+            try {
+                const current = await restoreAuthSession(application, application);
+                if (active && !current) {
+                    setAuthUser(null);
+                    navigate(`/sign-in?next=${encodeURIComponent(route)}`);
+                }
+            }
+            catch {
+                // Keep current UI state on transient network failure.
+            }
+        };
+        const interval = window.setInterval(verifySession, 60_000);
+        const onVisibility = () => {
+            if (document.visibilityState === "visible")
+                verifySession();
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+        return () => {
+            active = false;
+            window.clearInterval(interval);
+            document.removeEventListener("visibilitychange", onVisibility);
+        };
+    }, [application, authUser, route]);
     useEffect(() => {
+        if (authLoading)
+            return;
         if (isProtectedRoute(route) && !authRole) {
             navigate(`/sign-in?next=${encodeURIComponent(route)}`);
             return;
@@ -72,7 +110,7 @@ export function PlatformApp({ config, components }) {
         if (authRole && authRole !== application && route !== "/sign-in" && route !== "/create-account") {
             entryFor(authRole, route === "/" ? "/dashboard" : route);
         }
-    }, [route, application, authRole]);
+    }, [authLoading, route, application, authRole]);
     const routeIsAvailable = routes.includes(route);
     const pageTitle = route === "/dashboard" ? t("dashboard")
         : route === "/institutions" && modeRole === "admin" ? t("universities")
@@ -106,16 +144,14 @@ export function PlatformApp({ config, components }) {
         setMobileNav(false);
         navigate(path);
     };
-    const handleSignOut = () => {
-        sessionStorage.removeItem("safeher-demo-role");
-        sessionStorage.removeItem("safeher-demo-email");
-        sessionStorage.removeItem("safeher-demo-name");
-        sessionStorage.removeItem("safeher-demo-account-id");
-        sessionStorage.removeItem("safeher-demo-university-id");
-        sessionStorage.removeItem("safeher-demo-university-name");
-        setUserEmail("");
-        setDisplayName("");
-        setStudentUniversity(null);
+    const handleSignOut = async () => {
+        try {
+            await signOutSession(application);
+        }
+        catch {
+            // Token has been cleared locally; proceed with sign-out navigation.
+        }
+        setAuthUser(null);
         navigate("/");
         showToast(t("signOut"));
     };
@@ -123,29 +159,22 @@ export function PlatformApp({ config, components }) {
         setSaved((items) => items.includes(title) ? items.filter((item) => item !== title) : [...items, title]);
         showToast(saved.includes(title) ? t("removedSavedItem") : t("savedForLater"));
     };
-    const finishSignIn = (account) => {
-        const role = account.role;
-        const email = account.email;
-        const name = account.name;
-        sessionStorage.setItem("safeher-demo-role", role);
-        sessionStorage.setItem("safeher-demo-email", email);
-        sessionStorage.setItem("safeher-demo-account-id", account.id);
-        sessionStorage.setItem("safeher-demo-university-id", account.universityId || "");
-        sessionStorage.setItem("safeher-demo-university-name", account.institution || "");
-        if (name)
-            sessionStorage.setItem("safeher-demo-name", name);
-        else
-            sessionStorage.removeItem("safeher-demo-name");
-        setUserEmail(email);
-        setDisplayName(name);
-        setStudentUniversity(account.universityId
-            ? { id: account.universityId, name: account.institution }
-            : null);
+    const finishSignIn = (user, toastMessage) => {
+        setAuthUser(user);
+        const targetRole = user.roles.includes(application) ? application : user.roles[0];
         const hashQuery = window.location.hash.split("?")[1] || "";
         const requestedRoute = new URLSearchParams(window.location.search).get("next")
             || new URLSearchParams(hashQuery).get("next")
             || (isProtectedRoute(route) ? route : "/dashboard");
-        entryFor(role, requestedRoute.startsWith("/") ? requestedRoute : "/dashboard");
+        if (toastMessage) {
+            showToast(toastMessage);
+        }
+        if (targetRole === application) {
+            navigate(requestedRoute.startsWith("/") ? requestedRoute : "/dashboard");
+        }
+        else {
+            entryFor(targetRole, requestedRoute.startsWith("/") ? requestedRoute : "/dashboard");
+        }
     };
     if (route === "/create-account" && application !== "user") {
         return <AccessDeniedPage go={() => entryFor("user", "/create-account")}/>;
@@ -161,6 +190,9 @@ export function PlatformApp({ config, components }) {
         <LandingPage go={go} openAuth={() => go("/sign-in")}/>
         {toast && <Toast message={toast}/>}
       </>);
+    }
+    if (authLoading) {
+        return <main className="auth-page"><section className="auth-form-wrap" role="status"><p className="auth-subtitle">{t("oneMoment")}</p></section></main>;
     }
     if (isProtectedRoute(route) && !authRole) {
         return <AuthPage mode="signin" application={application} onSignedIn={finishSignIn} go={go}/>;
@@ -236,7 +268,7 @@ export function PlatformApp({ config, components }) {
                 profile={{
                     name: displayName || formatName(userEmail),
                     email: userEmail,
-                    university: studentUniversity?.name || "Addis Ababa University",
+                    university: studentUniversity?.name || "—",
                 }}
             />;
         return <components.Home name={displayName || formatName(userEmail)} go={go} openModal={setModal} showToast={showToast} toggleSaved={toggleSaved} saved={saved}/>;
@@ -246,7 +278,7 @@ export function PlatformApp({ config, components }) {
       <components.Sidebar route={route} go={go} mobileNav={mobileNav} signOut={handleSignOut}/>
       <main className="main-area">
         <components.Header role={modeRole} pageTitle={pageTitle} search={search} setSearch={setSearch} notificationsOpen={notificationsOpen} setNotificationsOpen={setNotificationsOpen} userEmail={userEmail} onHome={() => go("/")} onProfile={() => setModal("profile")} onMobileMenu={() => setMobileNav(true)}/>
-        {application === "user" && authRole === "user" && <UserAccountStatusNotice status={demoState.accounts.find((account) => account.role === "user" && account.email.toLowerCase() === userEmail.toLowerCase())?.status}/>}
+        {application === "user" && authRole === "user" && <UserAccountStatusNotice status={authUser?.status}/>}
         <div className="page-content">
           <div className="page-heading">
             <div><p className="eyebrow">{t(roleLabel(modeRole))}</p><h1>{pageTitle}</h1></div>
@@ -260,12 +292,10 @@ export function PlatformApp({ config, components }) {
         type={modal}
         close={() => setModal(null)}
         showToast={showToast}
-        profile={{ name: displayName || formatName(userEmail), email: userEmail, university: studentUniversity?.name || "Addis Ababa University" }}
-        onProfileSave={(profile) => {
-            setDisplayName(profile.name);
-            setUserEmail(profile.email);
-            sessionStorage.setItem("safeher-demo-name", profile.name);
-            sessionStorage.setItem("safeher-demo-email", profile.email);
+        profile={{ name: displayName || formatName(userEmail), email: userEmail, university: studentUniversity?.name || "—" }}
+        onProfileSave={async (profile) => {
+            const updated = await updateCurrentUserProfile(application, { fullName: profile.name });
+            setAuthUser(updated);
         }}
       />}
       {toast && <Toast message={toast}/>}
@@ -517,33 +547,98 @@ function LandingPage({ go, openAuth }) {
   </div>;
 }
 function AuthPage({ mode, application, onSignedIn, go }) {
-    const { t } = useTranslation();
-    const role = mode === "signup" ? "user" : application;
+    const { t, i18n } = useTranslation();
+    const signUp = mode === "signup";
+    const [selectedRole, setSelectedRole] = useState(signUp ? "user" : application);
     const [errorKey, setErrorKey] = useState("");
+    const [successKey, setSuccessKey] = useState("");
     const [busy, setBusy] = useState(false);
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
-    const [universities, setUniversities] = useState(readSafeherUniversities);
-    const signUp = mode === "signup";
+    const [universities, setUniversities] = useState([]);
+    const [universitiesLoading, setUniversitiesLoading] = useState(false);
+    const [universitiesError, setUniversitiesError] = useState("");
     useEffect(() => {
-        const syncUniversities = () => setUniversities(readSafeherUniversities());
-        window.addEventListener(safeherUniversityEvent, syncUniversities);
-        window.addEventListener("storage", syncUniversities);
+        setSelectedRole(signUp ? "user" : application);
+        setErrorKey("");
+        setSuccessKey("");
+    }, [signUp, application]);
+    const loadUniversities = async () => {
+        setUniversitiesLoading(true);
+        setUniversitiesError("");
+        try {
+            const list = await fetchActiveUniversities();
+            setUniversities(list);
+        }
+        catch {
+            setUniversities([]);
+            setUniversitiesError("universitiesLoadError");
+        }
+        finally {
+            setUniversitiesLoading(false);
+        }
+    };
+    useEffect(() => {
+        if (!signUp)
+            return;
+        let active = true;
+        setUniversitiesLoading(true);
+        setUniversitiesError("");
+        fetchActiveUniversities()
+            .then((list) => {
+            if (active)
+                setUniversities(list);
+        })
+            .catch(() => {
+            if (active) {
+                setUniversities([]);
+                setUniversitiesError("universitiesLoadError");
+            }
+        })
+            .finally(() => {
+            if (active)
+                setUniversitiesLoading(false);
+        });
         return () => {
-            window.removeEventListener(safeherUniversityEvent, syncUniversities);
-            window.removeEventListener("storage", syncUniversities);
+            active = false;
         };
-    }, []);
+    }, [signUp]);
+    const mapApiError = (error) => {
+        if (error instanceof SafeherApiError) {
+            if (error.code === "EMAIL_ALREADY_REGISTERED" || error.status === 409)
+                return "duplicateEmailError";
+            if (error.code === "INVALID_UNIVERSITY")
+                return "universityRequiredError";
+            if (error.code === "INVALID_PASSWORD")
+                return "passwordTooLongError";
+            if (error.code === "MENTOR_REGISTRATION_RESTRICTED" || error.code === "ROLE_NOT_ALLOWED")
+                return "mentorRegistrationRestrictedError";
+            if (error.code === "INVALID_CREDENTIALS" || error.status === 401)
+                return "invalidCredentialsError";
+            if (error.code === "ROLE_RESTRICTED" || error.status === 403)
+                return "roleRestrictedError";
+            if (error.code === "RATE_LIMITED" || error.status === 429)
+                return "rateLimitedError";
+            if (error.code === "SERVER_UNAVAILABLE" || error.status === 0)
+                return "serverUnavailableError";
+        }
+        return "registrationUnavailableError";
+    };
     const submit = async (event) => {
         event.preventDefault();
         setErrorKey("");
+        setSuccessKey("");
         const formData = new FormData(event.currentTarget);
-        const email = String(formData.get("email") || "");
-        const name = String(formData.get("name") || "");
+        const email = String(formData.get("email") || "").trim();
+        const name = String(formData.get("name") || "").trim();
         const password = String(formData.get("password") || "");
         const confirmPassword = String(formData.get("confirmPassword") || "");
         const universityId = String(formData.get("universityId") || "");
-        if (signUp && !name.trim()) {
+        if (signUp && selectedRole !== "user") {
+            setErrorKey("mentorRegistrationRestrictedError");
+            return;
+        }
+        if (signUp && !name) {
             setErrorKey("nameRequiredError");
             return;
         }
@@ -551,68 +646,70 @@ function AuthPage({ mode, application, onSignedIn, go }) {
             setErrorKey("validEmailError");
             return;
         }
-        if (password.length < 8) {
-            setErrorKey("passwordRequiredError");
-            return;
-        }
-        if (signUp && password !== confirmPassword) {
-            setErrorKey("passwordMismatchError");
-            return;
-        }
         if (signUp) {
+            if (password.length < 12) {
+                setErrorKey("passwordRequiredError");
+                return;
+            }
+            if (new TextEncoder().encode(password).length > 72) {
+                setErrorKey("passwordTooLongError");
+                return;
+            }
+            if (password !== confirmPassword) {
+                setErrorKey("passwordMismatchError");
+                return;
+            }
             const university = universities.find((item) => item.id === universityId);
             if (!university) {
                 setErrorKey("universityRequiredError");
                 return;
             }
         }
+        else if (!password) {
+            setErrorKey("passwordRequiredSignInError");
+            return;
+        }
         setBusy(true);
         try {
             if (signUp) {
-                const university = universities.find((item) => item.id === universityId);
-                const account = await createDemoAccount({
-                    name: name.trim(),
+                const preferredLanguage = (i18n.resolvedLanguage || i18n.language || "en").split("-")[0];
+                const allowedLanguages = ["en", "am", "ti", "om", "so"];
+                const user = await registerUserAccount({
+                    fullName: name,
                     email,
                     password,
-                    institution: university.name,
-                    universityId: university.id,
-                    role: "user",
-                    status: "active",
+                    universityId,
+                    role: selectedRole,
+                    preferredLanguage: allowedLanguages.includes(preferredLanguage) ? preferredLanguage : "en",
                 });
-                onSignedIn(account);
+                setSuccessKey("registrationSuccessMessage");
+                onSignedIn(user, t("registrationSuccessMessage"));
                 return;
             }
-            const candidate = findDemoAccountByEmail(email);
-            if (candidate?.role === role && candidate.status !== "active") {
-                setErrorKey("inactiveAccountError");
-                return;
-            }
-            const account = await authenticateDemoAccount(email, password, role);
-            if (!account) {
-                setErrorKey("invalidCredentialsError");
-                return;
-            }
-            onSignedIn(account);
+            const user = await signInWithPassword(application, email, password, application);
+            onSignedIn(user);
         }
         catch (error) {
-            setErrorKey(error instanceof Error && error.message === "DUPLICATE_EMAIL"
-                ? "duplicateEmailError"
-                : "registrationUnavailableError");
+            setErrorKey(mapApiError(error));
         }
         finally {
             setBusy(false);
         }
     };
+    const mentorSelectedOnSignup = signUp && selectedRole === "mentor";
+    const signupBlockedByUniversity = signUp && !mentorSelectedOnSignup && (universitiesLoading || !universities.length);
     return <div className="auth-page"><div className="auth-visual"><SafeherLogo className="auth-brand" onClick={() => go("/")}/><div className="auth-visual-content"><span className="welcome-kicker">{t("authWelcomeKicker")}</span><h1>{t("authHeadline")}<br /><em>{t("authHeadlineEmphasis")}</em></h1><p>{t("slogan")}</p></div><div className="auth-visual-bottom"><span>{t("ethiopiaYear")}</span><span>{t("togetherCounter")}</span></div><div className="auth-deco-circle"/></div><div className="auth-main"><LanguagePicker /><div className="auth-form-wrap"><button className="back-link" onClick={() => go("/")}><ChevronLeft size={16}/> {t("backToSafeher")}</button><span className="eyebrow">{signUp ? t("authSignupEyebrow") : t("authSigninEyebrow")}</span><h2>{signUp ? t("createAccount") : t("welcomeBack")}</h2><p className="auth-subtitle">{signUp ? t("accountSub") : t("signInSub")}</p><form onSubmit={submit} noValidate className="auth-form">
         {signUp && <label>{t("fullName")}<input name="name" required placeholder={t("nameExample")} autoComplete="name"/></label>}
-        <label>{t("email")}<input type="email" name="email" required placeholder="you@example.org" autoComplete="email" defaultValue={signUp ? "" : "abeba@example.org"}/></label>
-        <label>{t("password")}<span className="password-input-wrap"><input type={passwordVisible ? "text" : "password"} name="password" minLength={8} required placeholder={t("passwordHint")} autoComplete={signUp ? "new-password" : "current-password"}/><button type="button" className="password-visibility-toggle" aria-label={passwordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={16}/> : <Eye size={16}/>}</button></span></label>
-        {signUp && <label>{t("confirmPassword")}<span className="password-input-wrap"><input type={confirmPasswordVisible ? "text" : "password"} name="confirmPassword" minLength={8} required placeholder={t("passwordHint")} autoComplete="new-password"/><button type="button" className="password-visibility-toggle" aria-label={confirmPasswordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={confirmPasswordVisible} onClick={() => setConfirmPasswordVisible((visible) => !visible)}>{confirmPasswordVisible ? <EyeOff size={16}/> : <Eye size={16}/>}</button></span></label>}
-        {signUp && <label>{t("university")}<span className="select-wrap"><select name="universityId" required defaultValue="" disabled={!universities.length}><option value="" disabled>{t("selectUniversity")}</option>{universities.map((university) => <option key={university.id} value={university.id}>{university.name}</option>)}</select><ChevronDown size={15}/></span>{!universities.length && <small className="form-help" role="status">{t("noActiveUniversities")}</small>}</label>}
-        <label>{t("role")}<span className="select-wrap"><select value={role} disabled><option value={role}>{role === "user" ? t("roleUser") : t(role)}</option></select><ChevronDown size={15}/></span></label>
+        <label>{t("email")}<input type="email" name="email" required placeholder="you@example.org" autoComplete="email"/></label>
+        <label>{t("password")}<span className="password-input-wrap"><input type={passwordVisible ? "text" : "password"} name="password" minLength={signUp ? 12 : 1} required placeholder={signUp ? t("passwordHint") : t("password")} autoComplete={signUp ? "new-password" : "current-password"}/><button type="button" className="password-visibility-toggle" aria-label={passwordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={16}/> : <Eye size={16}/>}</button></span></label>
+        {signUp && <label>{t("confirmPassword")}<span className="password-input-wrap"><input type={confirmPasswordVisible ? "text" : "password"} name="confirmPassword" minLength={12} required placeholder={t("passwordHint")} autoComplete="new-password"/><button type="button" className="password-visibility-toggle" aria-label={confirmPasswordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={confirmPasswordVisible} onClick={() => setConfirmPasswordVisible((visible) => !visible)}>{confirmPasswordVisible ? <EyeOff size={16}/> : <Eye size={16}/>}</button></span></label>}
+        {signUp && <label>{t("university")}<span className="select-wrap"><select name="universityId" required defaultValue="" disabled={universitiesLoading || !universities.length}><option value="" disabled>{universitiesLoading ? t("loadingUniversities") : t("selectUniversity")}</option>{universities.map((university) => <option key={university.id} value={university.id}>{university.name}</option>)}</select><ChevronDown size={15}/></span>{universitiesError ? <small className="form-error" role="alert">{t(universitiesError)} <button type="button" className="text-button" onClick={loadUniversities}>{t("retry")}</button></small> : (!universitiesLoading && !universities.length) && <small className="form-help" role="status">{t("noActiveUniversities")}</small>}</label>}
+        <label>{t("role")}<span className="select-wrap"><select name="role" value={selectedRole} disabled={!signUp} onChange={(event) => { setSelectedRole(event.target.value); setErrorKey(""); setSuccessKey(""); }}>{signUp ? <><option value="user">{t("roleUser")}</option><option value="mentor">{t("mentor")}</option></> : <option value={application}>{application === "user" ? t("roleUser") : t(application)}</option>}</select><ChevronDown size={15}/></span></label>
+        {mentorSelectedOnSignup && <div className="demo-notice" role="status"><ShieldCheck size={16}/><span><strong>{t("mentorRegistrationNoticeTitle")}</strong><br />{t("mentorRegistrationRestrictedError")}</span></div>}
         {errorKey && <p className="form-error" role="alert">{t(errorKey)}</p>}
-        <button className="button button-primary auth-submit" type="submit" disabled={busy}>{busy ? t("oneMoment") : signUp ? t("createAccount") : t("signIn")} <ArrowRight size={16}/></button>
-      </form><div className="demo-notice"><ShieldCheck size={16}/><span><strong>{t("demoExperience")}</strong><br />{t("demoNotice")}</span></div><p className="auth-switch">{signUp ? t("haveAccount") : t("noAccount")} <button onClick={() => {
+        {successKey && <p className="admin-auth-success" role="status">{t(successKey)}</p>}
+        <button className="button button-primary auth-submit" type="submit" disabled={busy || mentorSelectedOnSignup || signupBlockedByUniversity}>{busy ? t("oneMoment") : signUp ? t("createAccount") : t("signIn")} <ArrowRight size={16}/></button>
+      </form><div className="demo-notice"><ShieldCheck size={16}/><span><strong>{t("secureAccountTitle")}</strong><br />{t("secureAccountNotice")}</span></div><p className="auth-switch">{signUp ? t("haveAccount") : t("noAccount")} <button onClick={() => {
             if (signUp)
                 go("/sign-in");
             else if (application !== "user")
@@ -638,7 +735,7 @@ function Modal({ type, close, showToast, profile, onProfileSave }) {
                                 : detailType === "founder-stories" ? t("meetBuilders")
                                     : detailType === "innovation-challenge" ? t("innovationChallenge")
                                         : t("yourProfile");
-    const handleSubmit = (event) => {
+    const handleSubmit = async (event) => {
         event.preventDefault();
         if (!event.currentTarget.checkValidity()) {
             setInvalidForm(true);
@@ -647,12 +744,15 @@ function Modal({ type, close, showToast, profile, onProfileSave }) {
         setInvalidForm(false);
         if (detailType === "profile") {
             const data = new FormData(event.currentTarget);
-            onProfileSave?.({
-                name: String(data.get("name") || "").trim(),
-                email: String(data.get("email") || "").trim(),
-            });
-            close();
-            showToast(t("changesSaved"));
+            const name = String(data.get("name") || "").trim();
+            try {
+                await onProfileSave?.({ name });
+                close();
+                showToast(t("changesSaved"));
+            }
+            catch {
+                showToast(t("registrationUnavailableError"));
+            }
             return;
         }
         if (report) {
@@ -666,7 +766,7 @@ function Modal({ type, close, showToast, profile, onProfileSave }) {
         close(); }}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-heading"><div><span className="eyebrow">{report ? t("confidentialSpace") : t("workspace")}</span><h2 id="modal-title">{title}</h2></div><button className="icon-button" onClick={close} aria-label={t("closeDialog")}><X size={20}/></button></div>
     {submitted ? <div className="report-confirmation"><span><Check size={24}/></span><h3>{t("reportReceived")}</h3><p>{t("reportDisclaimer")}</p><button className="button button-primary" onClick={close}>{t("close")}</button></div> : <form onSubmit={handleSubmit} noValidate className="modal-form">
       {report ? <><div className="demo-warning"><ShieldCheck size={17}/><span>{t("reportDisclaimer")} {t("emergencyServiceNotice")}</span></div><label>{t("reportType")}<select required defaultValue=""><option value="" disabled>{t("selectSupportTopic")}</option><option>{t("personalSafety")}</option><option>{t("harassmentDiscrimination")}</option><option>{t("wellbeingEmotionalSupport")}</option><option>{t("academicWorkplaceConcern")}</option><option>{t("otherSupport")}</option></select></label><label>{t("details")}<textarea rows={4} placeholder={t("reportPlaceholder")}/></label><label className="checkbox-line"><input type="checkbox"/> {t("anonymous")}</label></>
-                : detailType === "profile" ? <><label>{t("fullName")}<input name="name" required defaultValue={profile?.name || ""}/></label><label>{t("emailAddress")}<input name="email" type="email" required defaultValue={profile?.email || ""}/></label></>
+                : detailType === "profile" ? <><label>{t("fullName")}<input name="name" required defaultValue={profile?.name || ""}/></label><label>{t("emailAddress")}<input name="email" type="email" readOnly aria-readonly="true" defaultValue={profile?.email || ""}/></label></>
                 : founderStory ? <div className="profile-modal-info"><h3>{type.name}</h3><p>{t(type.categoryKey)}</p><p>{t(type.descriptionKey)}</p></div>
                 : detailType === "founder-journey" ? <div className="profile-modal-info"><h3>{t("innovationChallenge")}</h3><p>{t("challengeDescription")}</p></div>
                 : detailType === "founder-stories" ? <div className="profile-modal-info"><h3>{t("madeByWomen")}</h3><p>{t("founderMimiDescription")}</p><p>{t("founderTenaDescription")}</p><p>{t("founderSheCodesDescription")}</p></div>

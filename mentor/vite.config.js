@@ -15,6 +15,14 @@ export default defineConfig({
         ],
     },
     plugins: [react()],
+    server: {
+        proxy: {
+            "/api": {
+                target: process.env.SAFEHER_BACKEND_URL || "http://127.0.0.1:3000",
+                changeOrigin: true,
+            },
+        },
+    },
     publicDir: fileURLToPath(new URL("../public", import.meta.url)),
     define: {
         "import.meta.env.VITE_SAFEHER_STANDALONE": JSON.stringify("true"),

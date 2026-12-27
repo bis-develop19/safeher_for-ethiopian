@@ -19,6 +19,7 @@ const mentorSchema = {
     required: ['email', 'password', 'fullName'],
     properties: {
       ...newAccountFields,
+      universityId: { type: 'string', format: 'uuid' },
       preferredLanguage: { type: 'string', enum: ['en', 'am', 'ti', 'om', 'so'] },
       expertise: { type: 'string', maxLength: 2000 },
       qualifications: { type: 'string', maxLength: 2000 },
@@ -53,6 +54,40 @@ function normalizeEmail(email) {
 }
 
 async function registerAdminRoutes(app) {
+  app.get('/api/admin/mentors', {
+    preHandler: [authenticate, requireRole('main_admin')]
+  }, async (request) => {
+    const mentors = await withUserTransaction(request.authUser.id, async (client) => {
+      const result = await client.query(
+        `SELECT u.id, u.email, u.full_name, u.status, u.preferred_language,
+                u.university_id, un.name AS university_name, u.created_at,
+                m.expertise, m.qualifications, m.experience_years, m.availability, m.bio
+         FROM mentors AS m
+         JOIN users AS u ON u.id = m.user_id
+         LEFT JOIN universities AS un ON un.id = u.university_id
+         WHERE u.deleted_at IS NULL
+         ORDER BY u.created_at DESC`
+      );
+      return result.rows.map((row) => ({
+        id: row.id,
+        email: row.email,
+        fullName: row.full_name,
+        status: row.status,
+        preferredLanguage: row.preferred_language,
+        universityId: row.university_id || null,
+        universityName: row.university_name || null,
+        expertise: row.expertise,
+        qualifications: row.qualifications,
+        experienceYears: row.experience_years,
+        availability: row.availability,
+        bio: row.bio,
+        createdAt: row.created_at,
+        roles: ['mentor']
+      }));
+    });
+    return { mentors };
+  });
+
   app.post('/api/admin/mentors', {
     preHandler: [authenticate, requireRole('main_admin')],
     schema: mentorSchema
@@ -61,6 +96,7 @@ async function registerAdminRoutes(app) {
     const userId = crypto.randomUUID();
     const email = normalizeEmail(request.body.email);
     const fullName = request.body.fullName.trim();
+    const universityId = request.body.universityId || null;
     if (!fullName) {
       throw new AppError(400, 'INVALID_NAME', 'Full name is required');
     }
@@ -68,23 +104,37 @@ async function registerAdminRoutes(app) {
 
     try {
       const mentor = await withUserTransaction(request.authUser.id, async (client) => {
+        let universityName = null;
+        if (universityId) {
+          const university = await client.query(
+            `SELECT id, name FROM universities
+             WHERE id = $1 AND status = 'active'`,
+            [universityId]
+          );
+          if (!university.rowCount) {
+            throw new AppError(404, 'UNIVERSITY_NOT_FOUND', 'Active university was not found');
+          }
+          universityName = university.rows[0].name;
+        }
+
         const user = await client.query(
-          `INSERT INTO users (id, email, password_hash, full_name, preferred_language, status)
-           VALUES ($1, $2, $3, $4, $5, 'active')
-           RETURNING id, email, full_name, status`,
+          `INSERT INTO users (id, email, password_hash, full_name, preferred_language, status, university_id)
+           VALUES ($1, $2, $3, $4, $5, 'active', $6)
+           RETURNING id, email, full_name, status, university_id`,
           [
             userId,
             email,
             passwordHash,
             fullName,
-            request.body.preferredLanguage || 'en'
+            request.body.preferredLanguage || 'en',
+            universityId
           ]
         );
         const role = await client.query(
-          `INSERT INTO user_roles (user_id, role_id, role_code)
-           SELECT $1, id, code FROM roles WHERE code = 'mentor'
+          `INSERT INTO user_roles (user_id, role_id, role_code, granted_by_user_id)
+           SELECT $1, id, code, $2 FROM roles WHERE code = 'mentor'
            RETURNING user_id`,
-          [userId]
+          [userId, request.authUser.id]
         );
         if (!role.rowCount) {
           throw new Error('The required mentor role has not been seeded');
@@ -95,11 +145,11 @@ async function registerAdminRoutes(app) {
            VALUES ($1, $2, $3, $4, $5, $6)`,
           [
             userId,
-            request.body.expertise || null,
-            request.body.qualifications || null,
+            request.body.expertise ? request.body.expertise.trim() || null : null,
+            request.body.qualifications ? request.body.qualifications.trim() || null : null,
             request.body.experienceYears === undefined ? null : request.body.experienceYears,
-            request.body.availability || null,
-            request.body.bio || null
+            request.body.availability ? request.body.availability.trim() || null : null,
+            request.body.bio ? request.body.bio.trim() || null : null
           ]
         );
         return {
@@ -107,6 +157,8 @@ async function registerAdminRoutes(app) {
           email: user.rows[0].email,
           fullName: user.rows[0].full_name,
           status: user.rows[0].status,
+          universityId: user.rows[0].university_id || null,
+          universityName,
           roles: ['mentor']
         };
       });

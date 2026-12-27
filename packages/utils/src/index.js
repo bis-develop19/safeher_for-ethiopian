@@ -1,4 +1,5 @@
-export { authenticateDemoAccount, createDemoAccount, findDemoAccountByEmail, findDemoAccountById, readSafeherDemoState, readSafeherUniversities, safeherDemoStateEvent, safeherUniversityEvent, updateDemoAccountStatus, updateSafeherDemoState, writeSafeherDemoState, } from "./demo-state.js";
+export { findDemoAccountByEmail, findDemoAccountById, readSafeherDemoState, readSafeherUniversities, safeherDemoStateEvent, safeherUniversityEvent, updateDemoAccountStatus, updateSafeherDemoState, writeSafeherDemoState, } from "./demo-state.js";
+export { SafeherApiError, apiRequest, clearAccessToken, clearLegacyDemoAuthStorage, fetchActiveUniversities, fetchCurrentMentorProfile, getAccessToken, registerUserAccount, restoreAuthSession, setAccessToken, signInWithPassword, signOutSession, updateCurrentMentorProfile, updateCurrentUserProfile, } from "./auth-api.js";
 export function currentRoute() {
     const hash = window.location.hash.slice(1);
     if (hash)

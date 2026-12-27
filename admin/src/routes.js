@@ -39,6 +39,7 @@ export const mainAdminAllowedSections = [
     "dashboard",
     "universities",
     "university-admins",
+    "mentor-registration",
     "users",
     "collaborations",
     "scholarships",

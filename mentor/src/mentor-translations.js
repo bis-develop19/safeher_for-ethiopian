@@ -225,7 +225,7 @@ const rows = [
     ["form.invalidEmail", "Enter a valid email address.", "ትክክለኛ የኢሜይል አድራሻ ያስገቡ።", "ቅኑዕ ኣድራሻ ኢመይል ኣእትዊ።", "Teessoo imeelii sirrii galchi.", "Geli cinwaan iimayl sax ah."],
     ["form.invalidCredentials", "The email or password is incorrect.", "ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም።", "ኢመይል ወይ መሕለፊ ቃል ኣይትኽክልን።", "Imeelii ykn jecha icciitii sirrii miti.", "Iimaylka ama furaha ma saxna."],
     ["form.inactiveAccount", "This Mentor account is inactive.", "ይህ የአማካሪ መለያ ንቁ አይደለም።", "ዚ ሕሳብ ኣማኻሪ ኣይንጡፍን።", "Herregni gorsaa kun sochii hin qabu.", "Akoonka hagahan ma firfircoon yahay."],
-    ["form.passwordHint", "At least 8 characters", "ቢያንስ 8 ቁምፊዎች", "ብውሑዱ 8 ፊደላት", "Yoo xiqqaate qubee 8", "Ugu yaraan 8 xaraf"],
+    ["form.passwordHint", "At least 12 characters", "ቢያንስ 12 ቁምፊዎች", "ብውሑዱ 12 ፊደላት", "Yoo xiqqaate qubee 12", "Ugu yaraan 12 xaraf"],
     ["form.videoRequired", "Add a video URL or choose a video file.", "የቪዲዮ አድራሻ ያስገቡ ወይም የቪዲዮ ፋይል ይምረጡ።", "ኣድራሻ ቪድዮ ኣእትዊ ወይ ፋይል ቪድዮ ምረጺ።", "URL viidiyoo galchi yookaan faayilii viidiyoo filadhu.", "Geli cinwaan fiidyow ama dooro fayl fiidyow."],
     ["form.videoType", "Choose a video file in a supported format.", "በሚደገፍ ቅርጸት ያለ የቪዲዮ ፋይል ይምረጡ።", "ብቅርጺ ዝድገፍ ፋይል ቪድዮ ምረጺ።", "Faayilii viidiyoo bifa deeggarameen filadhu.", "Dooro fayl fiidyow oo qaab la taageero ku jira."],
     ["form.pdfRequired", "Choose a PDF file for this learning material.", "ለዚህ የመማሪያ ይዘት የPDF ፋይል ይምረጡ።", "ንዚ መርጃ ትምህርቲ ፋይል PDF ምረጺ።", "Meeshaa barnootaa kanaaf faayilii PDF filadhu.", "Dooro fayl PDF ah oo loogu talagalay agabkan waxbarasho."],

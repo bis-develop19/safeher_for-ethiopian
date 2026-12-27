@@ -14,6 +14,7 @@ const {
 const { registerRoutes } = require('./src/auth/routes');
 const { registerProfileRoutes } = require('./src/routes/profiles');
 const { registerAdminRoutes } = require('./src/routes/admin');
+const { registerUniversityRoutes } = require('./src/routes/universities');
 const { registerFileRoutes } = require('./src/routes/files');
 const { AppError } = require('./src/errors');
 const { getJwtSecret } = require('./src/auth/session');
@@ -23,7 +24,7 @@ const app = fastify({
   bodyLimit: 1024 * 1024
 });
 const corsOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
+  ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim().replace(/\/+$/, '')).filter(Boolean)
   : false;
 
 app.register(cors, { origin: corsOrigins });
@@ -41,6 +42,7 @@ app.decorateRequest('authUser', null);
 app.register(registerRoutes);
 app.register(registerProfileRoutes);
 app.register(registerAdminRoutes);
+app.register(registerUniversityRoutes);
 app.register(registerFileRoutes);
 
 app.get('/api/health', async function healthCheck() {

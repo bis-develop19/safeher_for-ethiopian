@@ -205,6 +205,7 @@ export function App() {
             dashboard: at("mainNav.dashboard"),
             universities: at("mainNav.universities"),
             "university-admins": at("mainNav.universityAdmins"),
+            "mentor-registration": at("uniNav.registerMentor"),
             users: at("mainNav.users"),
             collaborations: at("mainNav.collaborations"),
             scholarships: at("mainNav.scholarships"),
@@ -293,6 +294,8 @@ export function App() {
                     return (<UniversityManagement mode="universities" portalState={portalState} accounts={demoState.accounts} session={session} globalSearch={search} onUpdatePortal={handleUpdatePortal} showToast={showToast}/>);
                 case "university-admins":
                     return (<UniversityManagement mode="admins" portalState={portalState} accounts={demoState.accounts} session={session} globalSearch={search} onUpdatePortal={handleUpdatePortal} showToast={showToast}/>);
+                case "mentor-registration":
+                    return (<MentorRegistration session={session} onAudit={handleAudit} showToast={showToast}/>);
                 case "users":
                     return (<AccountManagement role="user" portalState={portalState} session={session} onAudit={handleAudit} showToast={showToast}/>);
                 case "collaborations":

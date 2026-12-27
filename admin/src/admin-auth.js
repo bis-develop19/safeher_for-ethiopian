@@ -137,6 +137,13 @@ export async function restoreMainAdminSession() {
     }
 }
 
+export function getAdminAccessToken() {
+    for (const key of legacySessionKeys) {
+        window.sessionStorage.removeItem(key);
+    }
+    return window.sessionStorage.getItem(accessTokenKey);
+}
+
 export async function signOutAdmin() {
     const token = window.sessionStorage.getItem(accessTokenKey);
     clearStoredSession();

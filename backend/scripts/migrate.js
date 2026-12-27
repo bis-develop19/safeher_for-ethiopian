@@ -18,6 +18,11 @@ const migrations = [
     version: 13,
     name: 'user_profile_file',
     file: path.join(migrationDirectory, '013_user_profile_file.sql')
+  },
+  {
+    version: 14,
+    name: 'registration_universities_api',
+    file: path.join(migrationDirectory, '014_registration_universities_api.sql')
   }
 ];
 const lockKey = 740219012;

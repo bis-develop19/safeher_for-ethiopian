@@ -35,8 +35,11 @@ async function registerProfileRoutes(app) {
   app.get('/api/users/me', { preHandler: authenticate }, async (request) => {
     return withUserTransaction(request.authUser.id, async (client) => {
       const result = await client.query(
-        `SELECT id, email, full_name, preferred_language, status, profile_file_id, created_at
-         FROM users WHERE id = $1`,
+        `SELECT u.id, u.email, u.full_name, u.preferred_language, u.status,
+                u.profile_file_id, u.university_id, un.name AS university_name, u.created_at
+         FROM users AS u
+         LEFT JOIN universities AS un ON un.id = u.university_id
+         WHERE u.id = $1`,
         [request.authUser.id]
       );
       if (!result.rowCount) {
@@ -51,6 +54,8 @@ async function registerProfileRoutes(app) {
           preferredLanguage: user.preferred_language,
           status: user.status,
           profileFileId: user.profile_file_id,
+          universityId: user.university_id || null,
+          universityName: user.university_name || null,
           createdAt: user.created_at,
           roles: request.authUser.roles
         }
@@ -94,6 +99,8 @@ async function registerProfileRoutes(app) {
           fullName: user.full_name,
           preferredLanguage: user.preferred_language,
           status: user.status,
+          universityId: request.authUser.universityId,
+          universityName: request.authUser.universityName,
           roles: request.authUser.roles
         }
       };

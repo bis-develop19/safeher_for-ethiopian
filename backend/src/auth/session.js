@@ -85,7 +85,8 @@ async function authenticate(request, reply) {
   const tokenHash = hashToken(match[1]);
   request.authUser = await withUserTransaction(claims.sub, async (client) => {
     const account = await client.query(
-      `SELECT u.id, u.email, u.full_name, u.status,
+      `SELECT u.id, u.email, u.full_name, u.status, u.university_id,
+              un.name AS university_name,
               COALESCE(
                 array_agg(ur.role_code ORDER BY ur.role_code)
                   FILTER (WHERE ur.revoked_at IS NULL),
@@ -93,8 +94,9 @@ async function authenticate(request, reply) {
               ) AS roles
        FROM users AS u
        LEFT JOIN user_roles AS ur ON ur.user_id = u.id
+       LEFT JOIN universities AS un ON un.id = u.university_id
        WHERE u.id = $1 AND u.status = 'active' AND u.deleted_at IS NULL
-       GROUP BY u.id`,
+       GROUP BY u.id, un.name`,
       [claims.sub]
     );
     if (!account.rowCount) {
@@ -121,6 +123,8 @@ async function authenticate(request, reply) {
       email: row.email,
       fullName: row.full_name,
       status: row.status,
+      universityId: row.university_id || null,
+      universityName: row.university_name || null,
       roles: row.roles,
       tokenHash
     };

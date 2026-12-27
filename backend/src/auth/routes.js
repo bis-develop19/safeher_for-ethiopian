@@ -24,7 +24,9 @@ const registrationSchema = {
       email: { type: 'string', minLength: 3, maxLength: 254, format: 'email' },
       password: { type: 'string', minLength: 12, maxLength: 128 },
       fullName: { type: 'string', minLength: 1, maxLength: 160 },
-      preferredLanguage: { type: 'string', enum: languageCodes }
+      preferredLanguage: { type: 'string', enum: languageCodes },
+      universityId: { type: 'string', format: 'uuid' },
+      role: { type: 'string', minLength: 1, maxLength: 32 }
     }
   }
 };
@@ -57,6 +59,8 @@ function publicAccount(account) {
     email: account.email,
     fullName: account.full_name || account.fullName,
     status: account.status,
+    universityId: account.university_id ?? account.universityId ?? null,
+    universityName: account.university_name ?? account.universityName ?? null,
     roles: account.roles
   };
 }
@@ -66,9 +70,21 @@ async function registerRoutes(app) {
     schema: registrationSchema,
     config: { rateLimit: { max: 5, timeWindow: '15 minutes' } }
   }, async (request, reply) => {
+    const requestedRole = request.body.role === undefined
+      ? 'user'
+      : request.body.role.trim().toLowerCase();
+    if (requestedRole !== 'user') {
+      throw new AppError(
+        403,
+        requestedRole === 'mentor' ? 'MENTOR_REGISTRATION_RESTRICTED' : 'ROLE_NOT_ALLOWED',
+        'Only user accounts can be self-registered. Mentor and administrator accounts must be provisioned by a Main Admin.'
+      );
+    }
+
     const email = normalizedEmail(request.body.email);
     const fullName = request.body.fullName.trim();
     const preferredLanguage = request.body.preferredLanguage || 'en';
+    const universityId = request.body.universityId || null;
     if (!fullName) {
       throw new AppError(400, 'INVALID_NAME', 'Full name is required');
     }
@@ -79,12 +95,25 @@ async function registerRoutes(app) {
 
     try {
       const result = await withUserTransaction(userId, async (client) => {
+        let universityName = null;
+        if (universityId) {
+          const university = await client.query(
+            `SELECT id, name FROM universities
+             WHERE id = $1 AND status = 'active'`,
+            [universityId]
+          );
+          if (!university.rowCount) {
+            throw new AppError(400, 'INVALID_UNIVERSITY', 'Selected university is not active or was not found');
+          }
+          universityName = university.rows[0].name;
+        }
+
         const user = await client.query(
           `INSERT INTO users
-            (id, email, password_hash, full_name, preferred_language, status)
-           VALUES ($1, $2, $3, $4, $5, 'active')
-           RETURNING id, email, full_name, status`,
-          [userId, email, passwordHash, fullName, preferredLanguage]
+            (id, email, password_hash, full_name, preferred_language, status, university_id)
+           VALUES ($1, $2, $3, $4, $5, 'active', $6)
+           RETURNING id, email, full_name, status, university_id`,
+          [userId, email, passwordHash, fullName, preferredLanguage, universityId]
         );
         const role = await client.query(
           `INSERT INTO user_roles (user_id, role_id, role_code)
@@ -97,7 +126,11 @@ async function registerRoutes(app) {
         }
         const token = await issueSession(client, userId, request);
         return {
-          account: { ...user.rows[0], roles: ['user'] },
+          account: {
+            ...user.rows[0],
+            university_name: universityName,
+            roles: ['user']
+          },
           token
         };
       });
@@ -138,14 +171,23 @@ async function registerRoutes(app) {
       const updated = await client.query(
         `UPDATE users SET last_login_at = now(), updated_at = now()
          WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
-         RETURNING id`,
+         RETURNING id, university_id`,
         [account.user_id]
       );
       if (!updated.rowCount) {
         throw new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect');
       }
+      const universityId = updated.rows[0].university_id || null;
+      let universityName = null;
+      if (universityId) {
+        const university = await client.query(
+          'SELECT name FROM universities WHERE id = $1',
+          [universityId]
+        );
+        universityName = university.rows[0]?.name || null;
+      }
       const token = await issueSession(client, account.user_id, request);
-      return token;
+      return { token, universityId, universityName };
     });
 
     return {
@@ -153,10 +195,12 @@ async function registerRoutes(app) {
         id: account.user_id,
         email,
         fullName: account.full_name,
+        universityId: session.universityId,
+        universityName: session.universityName,
         roles: account.role_codes,
         status: account.account_status
       },
-      accessToken: session,
+      accessToken: session.token,
       tokenType: 'Bearer',
       expiresIn: getSessionLifetimeSeconds()
     };
@@ -178,6 +222,8 @@ async function registerRoutes(app) {
       id: request.authUser.id,
       email: request.authUser.email,
       fullName: request.authUser.fullName,
+      universityId: request.authUser.universityId,
+      universityName: request.authUser.universityName,
       status: request.authUser.status,
       roles: request.authUser.roles
     }

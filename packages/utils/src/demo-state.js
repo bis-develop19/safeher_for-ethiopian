@@ -10,8 +10,6 @@ const seedMainAdmin = {
     role: "main_admin",
     status: "active",
     registrationDate: "2026-01-01",
-    passwordSalt: "safeher-main-admin-v1",
-    passwordHash: "b1fd314bc4b400fea4f58fa5312a88cd173bec961079e53707423f2f185b193f",
 };
 const initialAccounts = [
     seedMainAdmin,
@@ -21,9 +19,9 @@ const initialAccounts = [
     { id: "user-abeba", name: "Abeba Tesfaye", email: "abeba@example.org", institution: "Addis Ababa University", role: "user", status: "active", registrationDate: "2026-03-14" },
     { id: "user-mekdes", name: "Mekdes Abebe", email: "mekdes.a@example.org", institution: "Addis Ababa University", role: "user", status: "active", registrationDate: "2026-04-02" },
     { id: "user-selam", name: "Selam Kassa", email: "selam.k@example.org", institution: "Hawassa University", role: "user", status: "pending", registrationDate: "2026-12-17" },
-    { id: "mentor-hana", name: "Dr. Hana Bekele", email: "mentor@example.org", institution: "Addis Ababa University", universityId: "uni-aau", department: "Computer Science", phone: "+251 911 111 111", role: "mentor", status: "active", registrationDate: "2026-02-20", passwordSalt: "mentor-seed-v1", passwordHash: "733480b5a7bd1514b31611a4993f01795e8f8afca88c13cfd5133a6497ae70bf" },
-    { id: "mentor-rahel", name: "Rahel Girma", email: "rahel.g@example.org", institution: "Adama Science and Technology University", universityId: "uni-astu", department: "Engineering", phone: "+251 911 222 222", role: "mentor", status: "active", registrationDate: "2026-05-09", passwordSalt: "mentor-seed-v1", passwordHash: "733480b5a7bd1514b31611a4993f01795e8f8afca88c13cfd5133a6497ae70bf" },
-    { id: "mentor-sara", name: "Sara Tadesse", email: "sara.t@example.org", institution: "Hawassa University", universityId: "uni-hu", department: "Public Health", phone: "+251 911 333 333", role: "mentor", status: "pending", registrationDate: "2026-12-15", passwordSalt: "mentor-seed-v1", passwordHash: "733480b5a7bd1514b31611a4993f01795e8f8afca88c13cfd5133a6497ae70bf" },
+    { id: "mentor-hana", name: "Dr. Hana Bekele", email: "mentor@example.org", institution: "Addis Ababa University", universityId: "uni-aau", department: "Computer Science", phone: "+251 911 111 111", role: "mentor", status: "active", registrationDate: "2026-02-20" },
+    { id: "mentor-rahel", name: "Rahel Girma", email: "rahel.g@example.org", institution: "Adama Science and Technology University", universityId: "uni-astu", department: "Engineering", phone: "+251 911 222 222", role: "mentor", status: "active", registrationDate: "2026-05-09" },
+    { id: "mentor-sara", name: "Sara Tadesse", email: "sara.t@example.org", institution: "Hawassa University", universityId: "uni-hu", department: "Public Health", phone: "+251 911 333 333", role: "mentor", status: "pending", registrationDate: "2026-12-15" },
 ];
 const emptyState = () => ({
     scholarships: [],
@@ -31,21 +29,7 @@ const emptyState = () => ({
     accountActivity: [],
 });
 function mergeSeedAccounts(accounts) {
-    const merged = accounts.map((account) => {
-        const seed = initialAccounts.find((item) =>
-            item.id === account.id
-            || item.email.toLowerCase() === account.email.toLowerCase()
-        );
-        if (seed?.passwordHash && seed.passwordSalt
-            && (!account.passwordHash || !account.passwordSalt)) {
-            return {
-                ...account,
-                passwordSalt: seed.passwordSalt,
-                passwordHash: seed.passwordHash,
-            };
-        }
-        return account;
-    });
+    const merged = accounts.map(({ passwordHash: _hash, passwordSalt: _salt, ...account }) => account);
     for (const seed of initialAccounts) {
         const emailExists = merged.some((account) => account.email.toLowerCase() === seed.email.toLowerCase());
         const idExists = merged.some((account) => account.id === seed.id);
@@ -134,59 +118,6 @@ export function updateDemoAccountStatus(accountId, status) {
     }));
 }
 
-function makeAccountId(role) {
-    const suffix = typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    return `${role}-${suffix}`;
-}
-
-async function hashDemoPassword(password, salt) {
-    const bytes = new TextEncoder().encode(`${salt}:${password}`);
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-export async function createDemoAccount(account, replaceAccountId) {
-    const email = account.email.trim();
-    const normalizedEmail = email.toLowerCase();
-    const current = readSafeherDemoState();
-    if (current.accounts.some((item) => item.email.toLowerCase() === normalizedEmail))
-        throw new Error("DUPLICATE_EMAIL");
-    if (account.id && current.accounts.some((item) => item.id === account.id))
-        throw new Error("ACCOUNT_ID_EXISTS");
-    if (replaceAccountId
-        && !current.accounts.some((item) => item.id === replaceAccountId))
-        throw new Error("ACCOUNT_NOT_FOUND");
-
-    const salt = `${account.role}-${crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`}`;
-    const passwordHash = await hashDemoPassword(account.password, salt);
-    const created = {
-        id: account.id || makeAccountId(account.role),
-        name: account.name.trim(),
-        email,
-        institution: account.institution,
-        universityId: account.universityId,
-        department: account.department,
-        phone: account.phone,
-        role: account.role,
-        status: account.status || "active",
-        registrationDate: account.registrationDate || new Date().toISOString().slice(0, 10),
-        passwordSalt: salt,
-        passwordHash,
-    };
-    updateSafeherDemoState((state) => ({
-        ...state,
-        accounts: [
-            created,
-            ...state.accounts.map((item) =>
-                item.id === replaceAccountId ? { ...item, status: "inactive" } : item
-            ),
-        ],
-    }));
-    return created;
-}
-
 export function findDemoAccountByEmail(email) {
     const normalized = email.trim().toLowerCase();
     return readSafeherDemoState().accounts.find((account) => account.email.toLowerCase() === normalized);
@@ -194,18 +125,4 @@ export function findDemoAccountByEmail(email) {
 
 export function findDemoAccountById(accountId) {
     return readSafeherDemoState().accounts.find((account) => account.id === accountId);
-}
-
-export async function authenticateDemoAccount(email, password, expectedRole) {
-    const account = findDemoAccountByEmail(email);
-    if (!account || account.status !== "active" || (expectedRole && account.role !== expectedRole))
-        return null;
-
-    if (account.passwordHash && account.passwordSalt) {
-        const hash = await hashDemoPassword(password, account.passwordSalt);
-        return hash === account.passwordHash ? account : null;
-    }
-
-    // Legacy seed accounts predate password hashing. They remain usable in demo mode.
-    return password.length >= 8 ? account : null;
 }
