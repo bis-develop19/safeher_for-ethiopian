@@ -6,7 +6,7 @@ import { formatDate, formatNumber, formatTime } from "@safeher/i18n";
 import { SafeherLogo } from "./SafeherLogo";
 import { OpportunityIcon, SectionHeading } from "./DashboardPrimitives";
 import { courses, extensions, mentorStudents, opportunities, pillars } from "./data";
-import { currentRoute, entryFor, formatName, isProtectedRoute, navigate, readSafeherDemoState, roleLabel, safeherDemoStateEvent, } from "@safeher/utils";
+import { authenticateDemoAccount, createDemoAccount, currentRoute, entryFor, findDemoAccountByEmail, findDemoAccountById, formatName, isProtectedRoute, navigate, readSafeherDemoState, readSafeherUniversities, roleLabel, safeherDemoStateEvent, safeherUniversityEvent, } from "@safeher/utils";
 export function PlatformApp({ config, components }) {
     const { application, routes } = { application: config.role, routes: config.routes };
     const { t, i18n } = useTranslation();
@@ -19,6 +19,10 @@ export function PlatformApp({ config, components }) {
     const [notificationsOpen, setNotificationsOpen] = useState(false);
     const [userEmail, setUserEmail] = useState(() => sessionStorage.getItem("safeher-demo-email") || "abeba@example.org");
     const [displayName, setDisplayName] = useState(() => sessionStorage.getItem("safeher-demo-name") || "");
+    const [studentUniversity, setStudentUniversity] = useState(() => {
+        const account = findDemoAccountById(sessionStorage.getItem("safeher-demo-account-id") || "");
+        return account?.universityId ? { id: account.universityId, name: account.institution } : null;
+    });
     const [saved, setSaved] = useState([]);
     const [filter, setFilter] = useState("all");
     const [demoState, setDemoState] = useState(readSafeherDemoState);
@@ -47,6 +51,19 @@ export function PlatformApp({ config, components }) {
     }, []);
     const authRole = sessionStorage.getItem("safeher-demo-role") || null;
     const modeRole = application;
+    useEffect(() => {
+        if (authRole !== "user")
+            return;
+        const account = findDemoAccountById(sessionStorage.getItem("safeher-demo-account-id") || "");
+        if (!account || account.role !== "user" || account.status !== "active")
+            return;
+        const university = account.universityId
+            ? { id: account.universityId, name: account.institution }
+            : null;
+        setStudentUniversity(university);
+        sessionStorage.setItem("safeher-demo-university-id", account.universityId || "");
+        sessionStorage.setItem("safeher-demo-university-name", account.institution || "");
+    }, [authRole, demoState]);
     useEffect(() => {
         if (isProtectedRoute(route) && !authRole) {
             navigate(`/sign-in?next=${encodeURIComponent(route)}`);
@@ -93,8 +110,12 @@ export function PlatformApp({ config, components }) {
         sessionStorage.removeItem("safeher-demo-role");
         sessionStorage.removeItem("safeher-demo-email");
         sessionStorage.removeItem("safeher-demo-name");
+        sessionStorage.removeItem("safeher-demo-account-id");
+        sessionStorage.removeItem("safeher-demo-university-id");
+        sessionStorage.removeItem("safeher-demo-university-name");
         setUserEmail("");
         setDisplayName("");
+        setStudentUniversity(null);
         navigate("/");
         showToast(t("signOut"));
     };
@@ -102,15 +123,24 @@ export function PlatformApp({ config, components }) {
         setSaved((items) => items.includes(title) ? items.filter((item) => item !== title) : [...items, title]);
         showToast(saved.includes(title) ? t("removedSavedItem") : t("savedForLater"));
     };
-    const finishSignIn = (role, email, name) => {
+    const finishSignIn = (account) => {
+        const role = account.role;
+        const email = account.email;
+        const name = account.name;
         sessionStorage.setItem("safeher-demo-role", role);
         sessionStorage.setItem("safeher-demo-email", email);
+        sessionStorage.setItem("safeher-demo-account-id", account.id);
+        sessionStorage.setItem("safeher-demo-university-id", account.universityId || "");
+        sessionStorage.setItem("safeher-demo-university-name", account.institution || "");
         if (name)
             sessionStorage.setItem("safeher-demo-name", name);
         else
             sessionStorage.removeItem("safeher-demo-name");
         setUserEmail(email);
         setDisplayName(name);
+        setStudentUniversity(account.universityId
+            ? { id: account.universityId, name: account.institution }
+            : null);
         const hashQuery = window.location.hash.split("?")[1] || "";
         const requestedRoute = new URLSearchParams(window.location.search).get("next")
             || new URLSearchParams(hashQuery).get("next")
@@ -161,7 +191,7 @@ export function PlatformApp({ config, components }) {
         const matchesFilter = filter === "all" || item.typeId === filter;
         return matchesText && matchesFilter;
     });
-    const dashboardHome = () => <components.Home name={displayName || formatName(userEmail)} go={go} openModal={setModal} showToast={showToast} toggleSaved={toggleSaved} saved={saved}/>;
+    const dashboardHome = () => <components.Home name={displayName || formatName(userEmail)} university={studentUniversity} go={go} openModal={setModal} showToast={showToast} toggleSaved={toggleSaved} saved={saved}/>;
     const pageContent = () => {
         if (route === "/dashboard") {
             return dashboardHome();
@@ -473,8 +503,18 @@ function AuthPage({ mode, application, onSignedIn, go }) {
     const [busy, setBusy] = useState(false);
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
+    const [universities, setUniversities] = useState(readSafeherUniversities);
     const signUp = mode === "signup";
-    const submit = (event) => {
+    useEffect(() => {
+        const syncUniversities = () => setUniversities(readSafeherUniversities());
+        window.addEventListener(safeherUniversityEvent, syncUniversities);
+        window.addEventListener("storage", syncUniversities);
+        return () => {
+            window.removeEventListener(safeherUniversityEvent, syncUniversities);
+            window.removeEventListener("storage", syncUniversities);
+        };
+    }, []);
+    const submit = async (event) => {
         event.preventDefault();
         setErrorKey("");
         const formData = new FormData(event.currentTarget);
@@ -482,6 +522,7 @@ function AuthPage({ mode, application, onSignedIn, go }) {
         const name = String(formData.get("name") || "");
         const password = String(formData.get("password") || "");
         const confirmPassword = String(formData.get("confirmPassword") || "");
+        const universityId = String(formData.get("universityId") || "");
         if (signUp && !name.trim()) {
             setErrorKey("nameRequiredError");
             return;
@@ -498,14 +539,56 @@ function AuthPage({ mode, application, onSignedIn, go }) {
             setErrorKey("passwordMismatchError");
             return;
         }
+        if (signUp) {
+            const university = universities.find((item) => item.id === universityId);
+            if (!university) {
+                setErrorKey("universityRequiredError");
+                return;
+            }
+        }
         setBusy(true);
-        window.setTimeout(() => onSignedIn(role, email, name), 250);
+        try {
+            if (signUp) {
+                const university = universities.find((item) => item.id === universityId);
+                const account = await createDemoAccount({
+                    name: name.trim(),
+                    email,
+                    password,
+                    institution: university.name,
+                    universityId: university.id,
+                    role: "user",
+                    status: "active",
+                });
+                onSignedIn(account);
+                return;
+            }
+            const candidate = findDemoAccountByEmail(email);
+            if (candidate?.role === role && candidate.status !== "active") {
+                setErrorKey("inactiveAccountError");
+                return;
+            }
+            const account = await authenticateDemoAccount(email, password, role);
+            if (!account) {
+                setErrorKey("invalidCredentialsError");
+                return;
+            }
+            onSignedIn(account);
+        }
+        catch (error) {
+            setErrorKey(error instanceof Error && error.message === "DUPLICATE_EMAIL"
+                ? "duplicateEmailError"
+                : "registrationUnavailableError");
+        }
+        finally {
+            setBusy(false);
+        }
     };
     return <div className="auth-page"><div className="auth-visual"><SafeherLogo className="auth-brand" onClick={() => go("/")}/><div className="auth-visual-content"><span className="welcome-kicker">{t("authWelcomeKicker")}</span><h1>{t("authHeadline")}<br /><em>{t("authHeadlineEmphasis")}</em></h1><p>{t("slogan")}</p></div><div className="auth-visual-bottom"><span>{t("ethiopiaYear")}</span><span>{t("togetherCounter")}</span></div><div className="auth-deco-circle"/></div><div className="auth-main"><LanguagePicker /><div className="auth-form-wrap"><button className="back-link" onClick={() => go("/")}><ChevronLeft size={16}/> {t("backToSafeher")}</button><span className="eyebrow">{signUp ? t("authSignupEyebrow") : t("authSigninEyebrow")}</span><h2>{signUp ? t("createAccount") : t("welcomeBack")}</h2><p className="auth-subtitle">{signUp ? t("accountSub") : t("signInSub")}</p><form onSubmit={submit} noValidate className="auth-form">
         {signUp && <label>{t("fullName")}<input name="name" required placeholder={t("nameExample")} autoComplete="name"/></label>}
         <label>{t("email")}<input type="email" name="email" required placeholder="you@example.org" autoComplete="email" defaultValue={signUp ? "" : "abeba@example.org"}/></label>
         <label>{t("password")}<span className="password-input-wrap"><input type={passwordVisible ? "text" : "password"} name="password" minLength={8} required placeholder={t("passwordHint")} autoComplete={signUp ? "new-password" : "current-password"}/><button type="button" className="password-visibility-toggle" aria-label={passwordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={16}/> : <Eye size={16}/>}</button></span></label>
         {signUp && <label>{t("confirmPassword")}<span className="password-input-wrap"><input type={confirmPasswordVisible ? "text" : "password"} name="confirmPassword" minLength={8} required placeholder={t("passwordHint")} autoComplete="new-password"/><button type="button" className="password-visibility-toggle" aria-label={confirmPasswordVisible ? t("hidePassword") : t("showPassword")} aria-pressed={confirmPasswordVisible} onClick={() => setConfirmPasswordVisible((visible) => !visible)}>{confirmPasswordVisible ? <EyeOff size={16}/> : <Eye size={16}/>}</button></span></label>}
+        {signUp && <label>{t("university")}<span className="select-wrap"><select name="universityId" required defaultValue="" disabled={!universities.length}><option value="" disabled>{t("selectUniversity")}</option>{universities.map((university) => <option key={university.id} value={university.id}>{university.name}</option>)}</select><ChevronDown size={15}/></span>{!universities.length && <small className="form-help" role="status">{t("noActiveUniversities")}</small>}</label>}
         <label>{t("role")}<span className="select-wrap"><select value={role} disabled><option value={role}>{role === "user" ? t("roleUser") : t(role)}</option></select><ChevronDown size={15}/></span></label>
         {errorKey && <p className="form-error" role="alert">{t(errorKey)}</p>}
         <button className="button button-primary auth-submit" type="submit" disabled={busy}>{busy ? t("oneMoment") : signUp ? t("createAccount") : t("signIn")} <ArrowRight size={16}/></button>

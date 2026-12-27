@@ -57,9 +57,8 @@ export function MentorRegistration({ portalState, accounts, session, onUpdatePor
         setLoading(true);
         const now = new Date().toISOString();
         const account = {
-            id: makeAdminId("mentor"),
             name: form.fullName.trim(),
-            email: form.email.trim().toLowerCase(),
+            email: form.email.trim(),
             institution: university.name,
             universityId: university.id,
             department: form.department.trim(),
@@ -71,7 +70,6 @@ export function MentorRegistration({ portalState, accounts, session, onUpdatePor
 
         try {
             const created = await createDemoAccount({
-                id: account.id,
                 name: account.name,
                 email: account.email,
                 password: form.password,

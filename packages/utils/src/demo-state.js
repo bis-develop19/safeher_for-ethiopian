@@ -1,5 +1,7 @@
 export const safeherDemoStateEvent = "safeher:demo-state-change";
+export const safeherUniversityEvent = "safeher:admin-portal-change";
 const storageKey = "safeher-admin-demo-state";
+const universityStorageKey = "safeher-admin-portal-state";
 const seedMainAdmin = {
     id: "main-admin",
     name: "SAFEHER Main Admin",
@@ -92,6 +94,28 @@ export function writeSafeherDemoState(state) {
     window.localStorage.setItem(storageKey, JSON.stringify(state));
     window.dispatchEvent(new CustomEvent(safeherDemoStateEvent, { detail: state }));
 }
+
+export function readSafeherUniversities() {
+    const stored = window.localStorage.getItem(universityStorageKey);
+    if (!stored)
+        return [];
+    try {
+        const parsed = JSON.parse(stored);
+        if (!Array.isArray(parsed.universities))
+            return [];
+        return parsed.universities.filter((university) =>
+            university?.status === "active"
+            && typeof university.id === "string"
+            && typeof university.name === "string"
+            && university.id.trim()
+            && university.name.trim()
+        );
+    }
+    catch (error) {
+        console.error("SAFEHER university state could not be read.", error);
+        return [];
+    }
+}
 export function updateSafeherDemoState(update) {
     const next = update(readSafeherDemoState());
     writeSafeherDemoState(next);
@@ -124,10 +148,13 @@ async function hashDemoPassword(password, salt) {
 }
 
 export async function createDemoAccount(account, replaceAccountId) {
-    const email = account.email.trim().toLowerCase();
+    const email = account.email.trim();
+    const normalizedEmail = email.toLowerCase();
     const current = readSafeherDemoState();
-    if (current.accounts.some((item) => item.email.toLowerCase() === email))
+    if (current.accounts.some((item) => item.email.toLowerCase() === normalizedEmail))
         throw new Error("DUPLICATE_EMAIL");
+    if (account.id && current.accounts.some((item) => item.id === account.id))
+        throw new Error("ACCOUNT_ID_EXISTS");
     if (replaceAccountId
         && !current.accounts.some((item) => item.id === replaceAccountId))
         throw new Error("ACCOUNT_NOT_FOUND");

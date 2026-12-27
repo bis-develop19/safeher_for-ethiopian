@@ -1,4 +1,4 @@
-export { authenticateDemoAccount, createDemoAccount, findDemoAccountByEmail, findDemoAccountById, readSafeherDemoState, safeherDemoStateEvent, updateDemoAccountStatus, updateSafeherDemoState, writeSafeherDemoState, } from "./demo-state.js";
+export { authenticateDemoAccount, createDemoAccount, findDemoAccountByEmail, findDemoAccountById, readSafeherDemoState, readSafeherUniversities, safeherDemoStateEvent, safeherUniversityEvent, updateDemoAccountStatus, updateSafeherDemoState, writeSafeherDemoState, } from "./demo-state.js";
 export function currentRoute() {
     const hash = window.location.hash.slice(1);
     if (hash)
