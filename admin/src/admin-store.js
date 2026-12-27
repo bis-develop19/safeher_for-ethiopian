@@ -1,13 +1,5 @@
-import { readSafeherDemoState } from "@safeher/utils";
-
 const portalStorageKey = "safeher-admin-portal-state";
 export const adminPortalEvent = "safeher:admin-portal-change";
-const sessionRoleKey = "safeher-admin-demo-role";
-const sessionEmailKey = "safeher-admin-demo-email";
-const sessionNameKey = "safeher-admin-demo-name";
-const sessionTierKey = "safeher-admin-demo-tier";
-const sessionUniversityKey = "safeher-admin-demo-university-id";
-const sessionAccountIdKey = "safeher-admin-demo-account-id";
 export const makeAdminId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const initialUniversities = [
     {
@@ -493,55 +485,6 @@ export function appendAdminAuditLog(entry) {
         auditLogs: [record, ...state.auditLogs],
     }));
 }
-export function readAdminSession() {
-    const role = window.sessionStorage.getItem(sessionRoleKey);
-    if (role !== "admin")
-        return null;
-    const email = window.sessionStorage.getItem(sessionEmailKey) || "";
-    const accountId = window.sessionStorage.getItem(sessionAccountIdKey);
-    const accounts = readSafeherDemoState().accounts;
-    const account = (accountId
-        ? accounts.find((item) => item.id === accountId)
-        : undefined) || accounts.find((item) => item.email.toLowerCase() === email.toLowerCase());
-    if (!account || account.status !== "active"
-        || (account.role !== "main_admin" && account.role !== "university_admin"))
-        return null;
-    const tier = account.role === "main_admin" ? "main" : "university";
-    return {
-        accountId: account.id,
-        email: account.email,
-        name: account.name,
-        tier,
-        universityId: tier === "university" ? account.universityId : undefined,
-    };
-}
-export function writeAdminSession(session) {
-    window.sessionStorage.setItem(sessionRoleKey, "admin");
-    window.sessionStorage.setItem(sessionEmailKey, session.email);
-    if (session.accountId)
-        window.sessionStorage.setItem(sessionAccountIdKey, session.accountId);
-    else
-        window.sessionStorage.removeItem(sessionAccountIdKey);
-    if (session.name)
-        window.sessionStorage.setItem(sessionNameKey, session.name);
-    else
-        window.sessionStorage.removeItem(sessionNameKey);
-    window.sessionStorage.setItem(sessionTierKey, session.tier);
-    if (session.tier === "university" && session.universityId) {
-        window.sessionStorage.setItem(sessionUniversityKey, session.universityId);
-    }
-    else {
-        window.sessionStorage.removeItem(sessionUniversityKey);
-        window.sessionStorage.removeItem(sessionAccountIdKey);
-    }
-}
-export function clearAdminSession() {
-    window.sessionStorage.removeItem(sessionRoleKey);
-    window.sessionStorage.removeItem(sessionEmailKey);
-    window.sessionStorage.removeItem(sessionNameKey);
-    window.sessionStorage.removeItem(sessionTierKey);
-    window.sessionStorage.removeItem(sessionUniversityKey);
-}
 export function getActiveUniversityAdmin(universityAdmins, universityId) {
     return universityAdmins.find((a) => a.universityId === universityId && a.status === "active");
 }
@@ -552,6 +495,6 @@ export function getUniversityName(universities, universityId) {
 }
 export function adminActorLabel(session) {
     if (!session)
-        return "Admin demo account";
-    return session.name || session.email || "Admin demo account";
+        return "Admin";
+    return session.name || session.email || "Admin";
 }

@@ -14,46 +14,36 @@ protection records are isolated in the separate `protection` schema.
 - [Security model](documentation/security.md)
 - [Table catalog](documentation/table-catalog.md)
 
-## Manual Neon SQL Editor order
+## Schema status and migrations
 
-Apply the files, in order, to a new/empty SAFEHER schema:
+The original schema files `schema/001`–`011` are a non-idempotent baseline.
+They must only be applied to a new/empty database after review. The existing
+Neon database was inspected and already contains that schema, so the backend
+migration runner never reapplies those files.
 
-1. `schema/001_foundation.sql`
-2. `schema/002_identity_and_access.sql`
-3. `schema/003_universities_and_collaboration.sql`
-4. `schema/004_academic_excellence.sql`
-5. `schema/005_community.sql`
-6. `schema/006_scholarships_and_opportunities.sql`
-7. `schema/007_innovation.sql`
-8. `schema/008_protection_and_support.sql`
-9. `schema/009_empowerment_and_careers.sql`
-10. `schema/010_communication_and_admin.sql`
-11. `schema/011_security_policies.sql`
+Subsequent changes belong in `migrations/` and are run with
+`npm run migrate` from `backend/`. The runner verifies required baseline
+objects, uses a transaction and an advisory lock, and records applied
+migrations. It refuses to run against a partial baseline.
 
-In Neon SQL Editor, select the intended database/schema, paste one file at a
-time in the listed order, and inspect the result before continuing. These files
-are not idempotent migrations: do not rerun a partially applied file or apply
-them to a database that already contains these objects. Stop on the first
-error; inspect the database state and get a reviewed recovery plan rather than
-blindly continuing.
+The first backend migration seeds role/permission definitions and provisions a
+non-login `safeher_api` role. The configured Neon login must be authorized to
+create roles, grant membership to that restricted role, and run the migration.
+The server sets this role on every pooled connection so RLS is enforced even
+when `DATABASE_URL` belongs to a Neon owner role.
 
 `gen_random_uuid()` is provided by PostgreSQL 13+ and Neon; this package does
 not require `CREATE EXTENSION`. `001_foundation.sql` defines shared enum types.
-The SQL package intentionally contains no seed data. Role definitions,
-permissions, the first Main Admin bootstrap, and application-specific grants
-need a separately reviewed provisioning procedure before the application can
-authenticate users or authorize requests.
 
-## Important before any later execution
+## Important
 
-- This package is for review only. **No SQL has been run** as part of its
-  preparation. Separate explicit authorization is required before execution.
 - Read the open design decisions in `documentation/database-design.md` and the
   operational requirements in `documentation/security.md`.
-- The existing backend connection setup does not yet set the transaction-local
-  identity context needed by the RLS policies. Do not rely on these policies
-  until the backend authentication, transaction handling, non-owner database
-  role, and permission provisioning are implemented and tested.
+- The first Main Admin is created only by the guarded
+  `npm run bootstrap-admin` command; there is no public admin registration.
+- Public account registration activates an unverified email account so the
+  user can log in immediately. Email delivery and email verification are not
+  configured; `email_verified_at` remains null.
 - Do not put Neon credentials, JWT secrets, password reset tokens, raw session
   tokens, or signed object-storage URLs in this package or in database rows.
 - Never send case narratives, evidence object keys, or signed file URLs to

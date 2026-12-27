@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import i18n, { supportedLanguages } from "@safeher/i18n";
 import { readSafeherDemoState, safeherDemoStateEvent, } from "@safeher/utils";
 import { adminTranslations } from "./admin-translations";
-import { adminPortalEvent, appendAdminAuditLog, clearAdminSession, getUniversityName, readAdminPortalState, readAdminSession, updateAdminPortalState, writeAdminSession, } from "./admin-store";
+import { adminPortalEvent, appendAdminAuditLog, getUniversityName, readAdminPortalState, updateAdminPortalState, } from "./admin-store";
+import { restoreMainAdminSession, signOutAdmin } from "./admin-auth";
 import { adminUrl, getAdminPathnameRoute, isSectionPermitted, pathForSection, sectionFromAdminRoute, } from "./routes";
 import { AdminHeader } from "./dashboards/admin/AdminHeader";
 import { AdminSidebar } from "./dashboards/admin/AdminSidebar";
@@ -36,7 +37,9 @@ for (const language of supportedLanguages) {
 export function App() {
     const { t: at } = useTranslation("admin");
     const { t } = useTranslation();
-    const [session, setSession] = useState(() => readAdminSession());
+    const [session, setSession] = useState(null);
+    const [authLoading, setAuthLoading] = useState(true);
+    const [authRestoreFailed, setAuthRestoreFailed] = useState(false);
     const [route, setRoute] = useState(() => getAdminPathnameRoute());
     const [locationSearch, setLocationSearch] = useState(() => window.location.search);
     const [portalState, setPortalState] = useState(() => readAdminPortalState());
@@ -47,6 +50,25 @@ export function App() {
     const [toast, setToast] = useState("");
     const [initialMessageCollabId, setInitialMessageCollabId] = useState("");
     const showToast = useCallback((message) => setToast(message), []);
+    useEffect(() => {
+        let active = true;
+        restoreMainAdminSession()
+            .then((restored) => {
+            if (active)
+                setSession(restored);
+        })
+            .catch(() => {
+            if (active)
+                setAuthRestoreFailed(true);
+        })
+            .finally(() => {
+            if (active)
+                setAuthLoading(false);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
     useEffect(() => {
         const syncLocation = () => {
             setRoute(getAdminPathnameRoute());
@@ -92,11 +114,51 @@ export function App() {
         navigateTo(pathForSection(section));
     }, [navigateTo]);
     useEffect(() => {
+        if (!session)
+            return;
+        let active = true;
+        const verifySession = async () => {
+            try {
+                const current = await restoreMainAdminSession();
+                if (active && !current) {
+                    setSession(null);
+                    const currentRoute = getAdminPathnameRoute();
+                    navigateTo(`/sign-in?next=${encodeURIComponent(currentRoute)}`, true);
+                    showToast(at("auth.sessionExpired"));
+                }
+            }
+            catch {
+                if (active) {
+                    setSession(null);
+                    setAuthRestoreFailed(true);
+                    const currentRoute = getAdminPathnameRoute();
+                    navigateTo(`/sign-in?next=${encodeURIComponent(currentRoute)}`, true);
+                }
+            }
+        };
+        const interval = window.setInterval(verifySession, 60_000);
+        const onFocus = () => {
+            if (document.visibilityState === "visible")
+                verifySession();
+        };
+        document.addEventListener("visibilitychange", onFocus);
+        return () => {
+            active = false;
+            window.clearInterval(interval);
+            document.removeEventListener("visibilitychange", onFocus);
+        };
+    }, [at, navigateTo, session, showToast]);
+    useEffect(() => {
+        if (authLoading)
+            return;
         if (!session && route !== "/sign-in") {
             const nextParam = route && route !== "/" ? `?next=${encodeURIComponent(route)}` : "";
             navigateTo(`/sign-in${nextParam}`, true);
         }
-    }, [navigateTo, route, session]);
+        else if (session && route === "/sign-in") {
+            navigateTo("/dashboard", true);
+        }
+    }, [authLoading, navigateTo, route, session]);
     const handleUpdatePortal = useCallback((updater) => {
         const next = updateAdminPortalState(updater);
         setPortalState(next);
@@ -104,28 +166,15 @@ export function App() {
     const handleAudit = useCallback((entry) => {
         appendAdminAuditLog({
             ...entry,
-            actor: session?.name || session?.email || "Admin demo account",
+            actor: session?.name || session?.email || "Admin",
             actorTier: session?.tier || "main",
             targetType: entry.category,
             universityId: session?.universityId,
         });
     }, [session]);
     const handleSignIn = useCallback((nextSession) => {
-        writeAdminSession(nextSession);
+        setAuthRestoreFailed(false);
         setSession(nextSession);
-        appendAdminAuditLog({
-            category: "auth",
-            action: "Admin signed in (demo session)",
-            actor: nextSession.name || nextSession.email,
-            actorTier: nextSession.tier,
-            targetType: "session",
-            targetId: nextSession.email,
-            targetName: nextSession.tier === "main"
-                ? "Main Admin Portal"
-                : getUniversityName(portalState.universities, nextSession.universityId),
-            universityId: nextSession.universityId,
-            newStatus: "active",
-        });
         const requested = new URLSearchParams(window.location.search).get("next");
         if (requested && requested.startsWith("/") && requested !== "/sign-in" && requested !== "/create-account") {
             navigateTo(requested, true);
@@ -133,13 +182,19 @@ export function App() {
         else {
             navigateTo("/dashboard", true);
         }
-    }, [navigateTo, portalState.universities]);
-    const handleSignOut = useCallback(() => {
-        clearAdminSession();
+    }, [navigateTo]);
+    const handleSignOut = useCallback(async () => {
+        let logoutFailed = false;
+        try {
+            await signOutAdmin();
+        }
+        catch {
+            logoutFailed = true;
+        }
         setSession(null);
         setMobileNav(false);
         navigateTo("/sign-in", true);
-        showToast(at("mainNav.logout"));
+        showToast(at(logoutFailed ? "auth.logoutServerError" : "mainNav.logout"));
     }, [at, navigateTo, showToast]);
     const rawSection = session
         ? (sectionFromAdminRoute(route, locationSearch, session.tier) || "dashboard")
@@ -196,10 +251,18 @@ export function App() {
         </section>
       </main>);
     }
+    if (authLoading) {
+        return <main className="admin-auth-page"><section className="admin-auth-card" role="status">{at("common.loading")}</section></main>;
+    }
     if (!session || route === "/sign-in") {
         return (<>
         <Suspense fallback={<div className="admin-demo-notice" role="status">{at("common.loading")}</div>}>
-          <AdminAuthPage universities={portalState.universities} onSignIn={handleSignIn} onHome={() => navigateTo("/sign-in")}/>
+          <AdminAuthPage
+            onSignIn={handleSignIn}
+            onHome={() => navigateTo("/sign-in")}
+            serverError={authRestoreFailed ? at("auth.serverError") : ""}
+            onClearServerError={() => setAuthRestoreFailed(false)}
+          />
         </Suspense>
         {toast && <div className="toast-message" role="status">{toast}</div>}
       </>);
@@ -237,7 +300,7 @@ export function App() {
                 case "scholarships":
                     return (<ScholarshipManagement showToast={showToast} searchTerm={search} portalState={portalState} onUpdatePortal={handleUpdatePortal} onAudit={handleAudit}/>);
                 case "protection":
-                    return <ProtectionManagement showToast={showToast} onAudit={handleAudit}/>;
+                    return <ProtectionManagement session={session} showToast={showToast} onAudit={handleAudit}/>;
                 case "notifications":
                     return (<NotificationsCenter portalState={portalState} session={session} onUpdatePortal={handleUpdatePortal}/>);
                 case "analytics":

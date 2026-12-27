@@ -4,7 +4,13 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js",
+    "migrate": "node scripts/migrate.js",
+    "bootstrap-admin": "node scripts/bootstrap-admin.js",
+    "test": "node --test tests/*.test.js",
+    "test:integration": "node --test tests/auth.integration.test.js",
+    "test:database": "node scripts/test-db-connection.js",
+    "test:cloudinary": "node scripts/test-cloudinary.js"
   },
   "keywords": [],
   "author": "",
@@ -13,7 +19,10 @@
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.1",
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/rate-limit": "^11.3.1",
     "bcrypt": "^6.0.0",
+    "cloudinary": "^2.12.1",
     "dotenv": "^18.0.10",
     "fastify": "^5.12.10",
     "jsonwebtoken": "^9.0.3",

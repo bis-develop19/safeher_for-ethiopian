@@ -2,8 +2,8 @@ import { useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker, SafeherLogo } from "@safeher/ui";
-import { authenticateDemoAccount, findDemoAccountByEmail } from "@safeher/utils";
-export function AdminAuthPage({ universities, onSignIn, onHome }) {
+import { AdminAuthError, signInMainAdmin } from "../admin-auth";
+export function AdminAuthPage({ onSignIn, onHome, serverError, onClearServerError }) {
     const { t: at } = useTranslation("admin");
     const { t } = useTranslation();
     const [mode, setMode] = useState("signin");
@@ -11,42 +11,34 @@ export function AdminAuthPage({ universities, onSignIn, onHome }) {
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState("");
-    const [forgotMessage, setForgotMessage] = useState("");
     const [busy, setBusy] = useState(false);
-    const candidate = email.trim() ? findDemoAccountByEmail(email) : undefined;
-    const assignedUniversity = candidate?.role === "university_admin"
-        ? universities.find((university) => university.id === candidate.universityId)
-        : undefined;
+    const visibleError = error || serverError;
     const handleSignIn = async (event) => {
         event.preventDefault();
         setError("");
+        onClearServerError();
         const trimmedEmail = email.trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
             setError(at("auth.invalidEmail"));
             return;
         }
-        if (password.length < 8) {
+        if (password.length < 12) {
             setError(at("auth.passwordMin"));
             return;
         }
         setBusy(true);
         try {
-            const account = await authenticateDemoAccount(trimmedEmail, password);
-            if (!account) {
-                setError(at("auth.invalidCredentials"));
-                return;
+            const session = await signInMainAdmin(trimmedEmail, password);
+            setPassword("");
+            onSignIn(session);
+        }
+        catch (authError) {
+            if (authError instanceof AdminAuthError) {
+                setError(at(`auth.${authError.kind}`));
             }
-            if (account.role !== "main_admin" && account.role !== "university_admin") {
-                setError(at("auth.roleRestricted"));
-                return;
+            else {
+                setError(at("auth.serverError"));
             }
-            onSignIn({
-                accountId: account.id,
-                email: account.email,
-                name: account.name,
-                tier: account.role === "main_admin" ? "main" : "university",
-                universityId: account.role === "university_admin" ? account.universityId : undefined,
-            });
         }
         finally {
             setBusy(false);
@@ -55,13 +47,12 @@ export function AdminAuthPage({ universities, onSignIn, onHome }) {
     const handleForgot = (event) => {
         event.preventDefault();
         setError("");
-        setForgotMessage("");
         const trimmedEmail = email.trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
             setError(at("auth.invalidEmail"));
             return;
         }
-        setForgotMessage(at("auth.forgotSentNotice", { email: trimmedEmail }));
+        setError(at("auth.recoveryUnavailable"));
     };
     return (<main className="admin-auth-page">
       <div className="admin-auth-topbar">
@@ -95,26 +86,20 @@ export function AdminAuthPage({ universities, onSignIn, onHome }) {
                 <span>{at("auth.passwordLabel")}</span>
                 <button type="button" className="admin-auth-inline-link" onClick={() => {
                 setError("");
-                setForgotMessage("");
                 setMode("forgot");
             }}>
                   {at("auth.forgotPassword")}
                 </button>
               </span>
               <span className="admin-password-wrap">
-                <input type={showPassword ? "text" : "password"} name="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" minLength={8} placeholder={at("auth.passwordPlaceholder")} required/>
+                <input type={showPassword ? "text" : "password"} name="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" minLength={12} placeholder={at("auth.passwordPlaceholder")} required/>
                 <button type="button" className="admin-password-toggle" aria-label={showPassword ? at("auth.hidePassword") : at("auth.showPassword")} aria-pressed={showPassword} onClick={() => setShowPassword((current) => !current)}>
                   {showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}
                 </button>
               </span>
             </label>
 
-            {candidate?.role === "university_admin" && (<label className="admin-field admin-auth-uni-select">
-                <span>{at("auth.assignedUniversity")}</span>
-                <input value={assignedUniversity?.name || candidate.institution} readOnly aria-readonly="true"/>
-              </label>)}
-
-            {error && <p className="admin-auth-error" role="alert">{error}</p>}
+            {visibleError && <p className="admin-auth-error" role="alert">{visibleError}</p>}
 
             <button className="button button-gold admin-auth-submit" type="submit" disabled={busy}>
               {busy ? at("auth.signingIn") : at("auth.signIn")}
@@ -126,19 +111,14 @@ export function AdminAuthPage({ universities, onSignIn, onHome }) {
               <input type="email" name="reset-email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="admin@institution.org" required/>
             </label>
 
-            {error && <p className="admin-auth-error" role="alert">{error}</p>}
-            {forgotMessage && (<div className="admin-auth-success" role="status">
-                <KeyRound size={15}/>
-                <span>{forgotMessage}</span>
-              </div>)}
+            {visibleError && <p className="admin-auth-error" role="alert">{visibleError}</p>}
 
             <button className="button button-gold admin-auth-submit" type="submit">
               {at("auth.sendResetRequest")}
-              <ArrowRight size={16}/>
+              <KeyRound size={15}/>
             </button>
             <button type="button" className="button button-outline admin-auth-submit" onClick={() => {
                 setError("");
-                setForgotMessage("");
                 setMode("signin");
             }}>
               <ArrowLeft size={15}/>
@@ -146,9 +126,9 @@ export function AdminAuthPage({ universities, onSignIn, onHome }) {
             </button>
           </form>)}
 
-        <div className="admin-auth-demo-note">
+        <div className="admin-auth-security-note">
           <ShieldCheck size={15}/>
-          <span>{at("auth.demoNotice")}</span>
+          <span>{at("auth.securityNotice")}</span>
         </div>
         <p className="admin-auth-footer-copy">
           © 2026 SAFEHER · {t("slogan")}

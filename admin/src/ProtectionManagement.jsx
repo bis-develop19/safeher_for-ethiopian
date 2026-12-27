@@ -49,10 +49,10 @@ const initialReports = [
     },
 ];
 const authorizedOfficers = ["Desta Bekele", "Hana Bekele", "Rahel Girma"];
-function actorName() {
-    return window.sessionStorage.getItem("safeher-admin-demo-email") || "Admin demo account";
+function actorName(session) {
+    return session?.name || session?.email || "Admin";
 }
-export function ProtectionManagement({ showToast, onAudit, }) {
+export function ProtectionManagement({ session, showToast, onAudit, }) {
     const { t } = useTranslation("admin");
     const [reports, setReports] = useState(initialReports);
     const [selectedId, setSelectedId] = useState("");
@@ -62,14 +62,11 @@ export function ProtectionManagement({ showToast, onAudit, }) {
     const [change, setChange] = useState(null);
     const [audit, setAudit] = useState(() => [{
             id: 1,
-            actor: actorName(),
+            actor: actorName(session),
             action: t("protection.listViewed"),
             reportId: "—",
             at: new Date().toISOString(),
         }]);
-    if (window.sessionStorage.getItem("safeher-admin-demo-role") !== "admin") {
-        return <section className="panel admin-access-denied"><h2>{t("protection.accessDenied")}</h2><p>{t("protection.accessDeniedText")}</p></section>;
-    }
     const categories = Array.from(new Set(reports.map((r) => r.category)));
     const visibleReports = reports.filter((r) => (statusFilter === "all" || r.status === statusFilter)
         && (categoryFilter === "all" || r.category === categoryFilter));
@@ -77,7 +74,7 @@ export function ProtectionManagement({ showToast, onAudit, }) {
     const recordAudit = (action, reportId) => {
         setAudit((entries) => [{
                 id: Date.now(),
-                actor: actorName(),
+                actor: actorName(session),
                 action,
                 reportId,
                 at: new Date().toISOString(),

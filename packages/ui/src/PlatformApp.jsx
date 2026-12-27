@@ -212,7 +212,7 @@ export function PlatformApp({ config, components }) {
             return <OpportunitiesPage search={search} filter="employment" setFilter={setFilter} items={employment} saved={saved} toggleSaved={toggleSaved}/>;
         }
         if (route === "/innovation") {
-            return <InnovationPage showToast={showToast}/>;
+            return <InnovationPage openModal={setModal}/>;
         }
         if (route === "/institutions" && modeRole === "admin") {
             return <InstitutionsPage search={search} showToast={showToast}/>;
@@ -230,7 +230,15 @@ export function PlatformApp({ config, components }) {
         if (route === "/materials")
             return <MaterialsPage showToast={showToast}/>;
         if (route === "/settings")
-            return <SettingsPage showToast={showToast}/>;
+            return <SettingsPage
+                showToast={showToast}
+                openModal={setModal}
+                profile={{
+                    name: displayName || formatName(userEmail),
+                    email: userEmail,
+                    university: studentUniversity?.name || "Addis Ababa University",
+                }}
+            />;
         return <components.Home name={displayName || formatName(userEmail)} go={go} openModal={setModal} showToast={showToast} toggleSaved={toggleSaved} saved={saved}/>;
     };
     return (<div className={`app-shell app-shell--${modeRole} min-h-screen`}>
@@ -248,7 +256,18 @@ export function PlatformApp({ config, components }) {
         </div>
         <footer className="app-footer"><span>© 2026 SAFEHER · {t("slogan")}</span><span className="footer-links"><button onClick={() => go("/protect")}>{t("support")}</button><button onClick={() => setModal("profile")}>{t("settings")}</button></span></footer>
       </main>
-      {modal && <Modal type={modal} close={() => setModal(null)} showToast={showToast}/>}
+      {modal && <Modal
+        type={modal}
+        close={() => setModal(null)}
+        showToast={showToast}
+        profile={{ name: displayName || formatName(userEmail), email: userEmail, university: studentUniversity?.name || "Addis Ababa University" }}
+        onProfileSave={(profile) => {
+            setDisplayName(profile.name);
+            setUserEmail(profile.email);
+            sessionStorage.setItem("safeher-demo-name", profile.name);
+            sessionStorage.setItem("safeher-demo-email", profile.email);
+        }}
+      />}
       {toast && <Toast message={toast}/>}
     </div>);
 }
@@ -403,17 +422,17 @@ function UserScholarshipDetails({ scholarship }) {
     </div>
   </details>;
 }
-function InnovationPage({ showToast }) {
+function InnovationPage({ openModal }) {
     const { t } = useTranslation();
     return <div className="page-stack">
-    <div className="feature-banner innovation-banner"><div><span className="welcome-kicker"><Lightbulb size={15}/> {t("ideasChangeEverything")}</span><h2>{t("innovationBannerTitle")}</h2><p>{t("innovationBannerDescription")}</p><button className="button button-gold" onClick={() => showToast(t("founderJourneyReady"))}>{t("startFounderJourney")} <ArrowRight size={15}/></button></div><div className="innovation-graphic"><span>{t("idea")}</span><Lightbulb size={62}/><small>→ {t("impact")}</small></div></div>
-    <SectionHeading eyebrow={t("madeByWomen")} title={t("meetBuilders")} action={t("allStories")} onAction={() => showToast(t("moreStoriesSoon"))}/>
+    <div className="feature-banner innovation-banner"><div><span className="welcome-kicker"><Lightbulb size={15}/> {t("ideasChangeEverything")}</span><h2>{t("innovationBannerTitle")}</h2><p>{t("innovationBannerDescription")}</p><button className="button button-gold" onClick={() => openModal("founder-journey")}>{t("startFounderJourney")} <ArrowRight size={15}/></button></div><div className="innovation-graphic"><span>{t("idea")}</span><Lightbulb size={62}/><small>→ {t("impact")}</small></div></div>
+    <SectionHeading eyebrow={t("madeByWomen")} title={t("meetBuilders")} action={t("allStories")} onAction={() => openModal("founder-stories")}/>
     <div className="founder-grid">{[
             { name: "Mimi’s Harvest", categoryKey: "founderAgriculture", descriptionKey: "founderMimiDescription", initials: "MH", tone: "gold" },
             { name: "Tena Health", categoryKey: "founderHealth", descriptionKey: "founderTenaDescription", initials: "TH", tone: "rose" },
             { name: "SheCodes Ethiopia", categoryKey: "founderEducation", descriptionKey: "founderSheCodesDescription", initials: "SC", tone: "blue" },
-        ].map((founder) => <article className="panel founder-card" key={founder.name}><div className={`founder-cover cover-${founder.tone}`}><span className={`founder-monogram avatar-${founder.tone}`}>{founder.initials}</span><span className="founder-label">{t("founderStory")}</span></div><div className="founder-body"><span className="eyebrow">{t(founder.categoryKey)}</span><h3>{founder.name}</h3><p>{t(founder.descriptionKey)}</p><button className="text-button" onClick={() => showToast(t("openFounderStory", { name: founder.name }))}>{t("readTheirStory")} <ArrowRight size={15}/></button></div></article>)}</div>
-    <section className="panel challenge-card"><div className="challenge-icon"><Lightbulb size={25}/></div><div><span className="eyebrow">2027 · {t("openCall")}</span><h3>{t("innovationChallenge")}</h3><p>{t("challengeDescription")}</p></div><button className="button button-primary" onClick={() => showToast(t("challengeReady"))}>{t("exploreChallenge")} <ArrowRight size={15}/></button></section>
+        ].map((founder) => <article className="panel founder-card" key={founder.name}><div className={`founder-cover cover-${founder.tone}`}><span className={`founder-monogram avatar-${founder.tone}`}>{founder.initials}</span><span className="founder-label">{t("founderStory")}</span></div><div className="founder-body"><span className="eyebrow">{t(founder.categoryKey)}</span><h3>{founder.name}</h3><p>{t(founder.descriptionKey)}</p><button className="text-button" onClick={() => openModal({ kind: "founder-story", ...founder })}>{t("readTheirStory")} <ArrowRight size={15}/></button></div></article>)}</div>
+    <section className="panel challenge-card"><div className="challenge-icon"><Lightbulb size={25}/></div><div><span className="eyebrow">2027 · {t("openCall")}</span><h3>{t("innovationChallenge")}</h3><p>{t("challengeDescription")}</p></div><button className="button button-primary" onClick={() => openModal("innovation-challenge")}>{t("exploreChallenge")} <ArrowRight size={15}/></button></section>
   </div>;
 }
 function ExtensionPage({ title, description, showToast }) {
@@ -468,9 +487,10 @@ function MaterialsPage({ showToast }) {
             ["materialLeadership", "workshopMeta", "2026-05-29"],
         ].map(([titleKey, metaKey, date], index) => <article className="panel material-card" key={titleKey}><span className={`material-icon material-${index}`}><FileText size={23}/></span><span className="eyebrow">{t(metaKey)}</span><h3>{t(titleKey)}</h3><p>{t("updatedOn", { date: formatDate(date, { month: "short", day: "numeric" }) })}</p><button className="text-button" onClick={() => showToast(t("openMaterial", { title: t(titleKey) }))}>{t("seeDetails")} <ArrowRight size={15}/></button></article>)}</div></div>;
 }
-function SettingsPage({ showToast }) {
+function SettingsPage({ showToast, openModal, profile }) {
     const { t } = useTranslation();
-    return <div className="settings-layout"><section className="panel settings-card"><span className="avatar avatar-gold settings-avatar">A</span><span className="eyebrow">{t("yourProfile")}</span><h2>Abeba Tesfaye</h2><p>{t("fieldComputerScience")} · Addis Ababa University</p><div className="settings-details"><span><small>{t("email")}</small><b>abeba@example.org</b></span><span><small>{t("memberSince")}</small><b>{t("memberSinceDate")}</b></span><span><small>{t("interests")}</small><b>{t("profileInterests")}</b></span></div><button className="button button-outline" onClick={() => showToast(t("profileEditDemo"))}>{t("editProfile")} <ArrowRight size={15}/></button></section><section className="panel settings-card"><span className="eyebrow">{t("preferences")}</span><h3>{t("makeSafeherYours")}</h3><PreferenceToggle titleKey="learningReminders" detailKey="learningReminderDesc"/><PreferenceToggle titleKey="opportunityAlerts" detailKey="opportunityAlertsDesc"/><PreferenceToggle titleKey="communityUpdates" detailKey="communityUpdatesDesc"/><button className="button button-primary" onClick={() => showToast(t("preferencesSaved"))}>{t("savePreferences")}</button></section></div>;
+    const initials = profile.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+    return <div className="settings-layout"><section className="panel settings-card"><span className="avatar avatar-gold settings-avatar">{initials}</span><span className="eyebrow">{t("yourProfile")}</span><h2>{profile.name}</h2><p>{t("fieldComputerScience")} · {profile.university}</p><div className="settings-details"><span><small>{t("email")}</small><b>{profile.email}</b></span><span><small>{t("memberSince")}</small><b>{t("memberSinceDate")}</b></span><span><small>{t("interests")}</small><b>{t("profileInterests")}</b></span></div><button className="button button-outline" onClick={() => openModal("profile")}>{t("editProfile")} <ArrowRight size={15}/></button></section><section className="panel settings-card"><span className="eyebrow">{t("preferences")}</span><h3>{t("makeSafeherYours")}</h3><PreferenceToggle titleKey="learningReminders" detailKey="learningReminderDesc"/><PreferenceToggle titleKey="opportunityAlerts" detailKey="opportunityAlertsDesc"/><PreferenceToggle titleKey="communityUpdates" detailKey="communityUpdatesDesc"/><button className="button button-primary" onClick={() => showToast(t("preferencesSaved"))}>{t("savePreferences")}</button></section></div>;
 }
 function PreferenceToggle({ titleKey, detailKey }) {
     const [enabled, setEnabled] = useState(true);
@@ -601,12 +621,23 @@ function AuthPage({ mode, application, onSignedIn, go }) {
                 go("/create-account");
         }}>{signUp ? t("signIn") : t("createAccount")}</button></p></div><span className="auth-copyright">© 2026 SAFEHER · {t("slogan")}</span></div></div>;
 }
-function Modal({ type, close, showToast }) {
+function Modal({ type, close, showToast, profile, onProfileSave }) {
     const { t } = useTranslation();
     const [submitted, setSubmitted] = useState(false);
     const [invalidForm, setInvalidForm] = useState(false);
     const report = type === "report";
-    const title = report ? t("startReport") : type === "new-session" ? t("scheduleMentorshipSession") : type === "new-material" ? t("addMaterial") : type === "invite" ? t("inviteMemberTitle") : t("yourProfile");
+    const founderStory = typeof type === "object" && type?.kind === "founder-story";
+    const detailType = typeof type === "string" ? type : "";
+    const title = report ? t("startReport")
+        : detailType === "new-session" ? t("scheduleMentorshipSession")
+            : detailType === "new-material" ? t("addMaterial")
+                : detailType === "invite" ? t("inviteMemberTitle")
+                    : detailType === "profile" ? t("editProfile")
+                        : founderStory ? type.name
+                            : detailType === "founder-journey" ? t("startFounderJourney")
+                                : detailType === "founder-stories" ? t("meetBuilders")
+                                    : detailType === "innovation-challenge" ? t("innovationChallenge")
+                                        : t("yourProfile");
     const handleSubmit = (event) => {
         event.preventDefault();
         if (!event.currentTarget.checkValidity()) {
@@ -614,6 +645,16 @@ function Modal({ type, close, showToast }) {
             return;
         }
         setInvalidForm(false);
+        if (detailType === "profile") {
+            const data = new FormData(event.currentTarget);
+            onProfileSave?.({
+                name: String(data.get("name") || "").trim(),
+                email: String(data.get("email") || "").trim(),
+            });
+            close();
+            showToast(t("changesSaved"));
+            return;
+        }
         if (report) {
             setSubmitted(true);
             return;
@@ -625,6 +666,11 @@ function Modal({ type, close, showToast }) {
         close(); }}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-heading"><div><span className="eyebrow">{report ? t("confidentialSpace") : t("workspace")}</span><h2 id="modal-title">{title}</h2></div><button className="icon-button" onClick={close} aria-label={t("closeDialog")}><X size={20}/></button></div>
     {submitted ? <div className="report-confirmation"><span><Check size={24}/></span><h3>{t("reportReceived")}</h3><p>{t("reportDisclaimer")}</p><button className="button button-primary" onClick={close}>{t("close")}</button></div> : <form onSubmit={handleSubmit} noValidate className="modal-form">
       {report ? <><div className="demo-warning"><ShieldCheck size={17}/><span>{t("reportDisclaimer")} {t("emergencyServiceNotice")}</span></div><label>{t("reportType")}<select required defaultValue=""><option value="" disabled>{t("selectSupportTopic")}</option><option>{t("personalSafety")}</option><option>{t("harassmentDiscrimination")}</option><option>{t("wellbeingEmotionalSupport")}</option><option>{t("academicWorkplaceConcern")}</option><option>{t("otherSupport")}</option></select></label><label>{t("details")}<textarea rows={4} placeholder={t("reportPlaceholder")}/></label><label className="checkbox-line"><input type="checkbox"/> {t("anonymous")}</label></>
+                : detailType === "profile" ? <><label>{t("fullName")}<input name="name" required defaultValue={profile?.name || ""}/></label><label>{t("emailAddress")}<input name="email" type="email" required defaultValue={profile?.email || ""}/></label></>
+                : founderStory ? <div className="profile-modal-info"><h3>{type.name}</h3><p>{t(type.categoryKey)}</p><p>{t(type.descriptionKey)}</p></div>
+                : detailType === "founder-journey" ? <div className="profile-modal-info"><h3>{t("innovationChallenge")}</h3><p>{t("challengeDescription")}</p></div>
+                : detailType === "founder-stories" ? <div className="profile-modal-info"><h3>{t("madeByWomen")}</h3><p>{t("founderMimiDescription")}</p><p>{t("founderTenaDescription")}</p><p>{t("founderSheCodesDescription")}</p></div>
+                : detailType === "innovation-challenge" ? <div className="profile-modal-info"><h3>{t("innovationChallenge")}</h3><p>{t("challengeDescription")}</p></div>
                 : type === "new-session" ? <><label>{t("student")}<select required defaultValue=""><option value="" disabled>{t("selectStudent")}</option>{mentorStudents.map((student) => <option key={student.name}>{student.name}</option>)}</select></label><label>{t("sessionTopic")}<input required placeholder={t("sessionTopicPlaceholder")}/></label><div className="form-pair"><label>{t("dateLabel")}<input type="date" required/></label><label>{t("timeLabel")}<input type="time" required/></label></div></>
                     : type === "new-material" ? <><label>{t("resourceTitle")}<input required placeholder={t("resourceTitlePlaceholder")}/></label><label>{t("category")}<select><option>{t("categoryAcademic")}</option><option>{t("categoryLeadership")}</option><option>{t("categoryTechnology")}</option></select></label><label>{t("shortDescription")}<textarea rows={3} placeholder={t("whatStudentsLearn")}/></label><label>{t("resourceLink")}<input type="url" placeholder="https://"/></label></>
                         : type === "invite" ? <><label>{t("emailAddress")}<input type="email" required placeholder="name@example.org"/></label><label>{t("memberRole")}<select><option>{t("roleUser")}</option><option>{t("mentor")}</option></select></label></>

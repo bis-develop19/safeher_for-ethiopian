@@ -2,10 +2,10 @@
 
 ## Status and boundary
 
-This is a schema proposal only. No SQL was executed and no connection to Neon
-was made. SQL constraints and RLS are defense in depth; they do not implement
-authentication, issue tokens, send email, validate uploaded files, or replace
-backend authorization.
+The initial schema baseline is applied to the configured Neon database. The
+backend migration runner manages later, reviewed migrations and does not
+reapply the non-idempotent baseline. SQL constraints and RLS are defense in
+depth; they do not replace backend authorization.
 
 ## Identity and trusted authorization
 
@@ -13,14 +13,15 @@ backend authorization.
   `password_hash`, checked against a bcrypt hash format; bcrypt hashing and
   verification remain backend responsibilities. Plaintext passwords are never
   persisted.
-- Session/reset/verification tables store 32-byte token hashes, not bearer
-  tokens. The backend must generate cryptographically random tokens, compare
-  hashes safely, enforce expiry/one-time consumption, revoke sessions, and
-  rate-limit issuance/verification.
-- Public registration is restricted by row policies to a new pending user and
-  a `user` role assignment. The app must set identity context from its trusted
-  authentication layer and must never accept `role_code`, user ID, or scope as
-  authorization input from the browser.
+- Authentication sessions store 32-byte token hashes, not bearer tokens.
+  Password-reset and email-verification tables are reserved for future flows;
+  those flows are not implemented. Session expiry, revocation, and rate limits
+  are enforced by the backend.
+- Public registration is restricted by row policies to a new active account
+  with no verified email or university affiliation and a `user` role
+  assignment. The backend sets identity context and never accepts `role_code`,
+  user ID, or scope as authorization input from the browser. Email verification
+  is not configured.
 - Mentor/Admin creation and role grants require a separate trusted
   provisioning workflow. The SQL has no seed role/permission rows or default
   credentials.
@@ -69,11 +70,10 @@ part of the transaction and a different connection for another. Always reset
 or end the transaction before returning a client to the pool. Without a trusted
 context, RLS helpers should fail closed.
 
-The API database principal must be a dedicated least-privilege role that is not
-the schema/table owner, superuser, or `BYPASSRLS`. Do not grant browser/client
-direct database access. Table/sequence/function grants and a restricted API
-role are intentionally left for a separately reviewed deployment/provisioning
-step because role management on Neon is environment-specific.
+The API uses the non-login `safeher_api` role, which is not a schema/table
+owner, superuser, or `BYPASSRLS`. Each pooled connection explicitly sets this
+role. The Neon login is used only to establish that role and run migrations;
+it must never be exposed to a browser/client.
 
 RLS is enabled for every schema table in `011_security_policies.sql`; `FORCE
 ROW LEVEL SECURITY` is applied to the tables whose helper paths do not require
@@ -109,8 +109,8 @@ access.
 ## Other safeguards
 
 - File bytes live in private object storage. Validate content type/size and
-  malware-scan uploads in the backend; metadata alone does not make an object
-  safe or private.
+  malware-scan uploads before accepting sensitive documents; the current
+  backend validates file signatures and sizes but does not run malware scanning.
 - Audit rows are immutable to ordinary DML by trigger and their RLS policy
   restricts reads. Keep metadata minimal and never include secrets or case
   details. Database owners can alter triggers, so administrative access must
@@ -122,17 +122,15 @@ access.
   rotation, backups, and monitoring. Keep credentials and JWT secrets in
   environment/secret-management systems, not SQL or JSONB settings.
 
-## Deployment blockers before production use
+## Remaining production work
 
-1. Implement authentication/session checks and server-derived transaction
-   context; the current backend does not do this.
-2. Decide and provision non-owner Neon API/reporting roles and grants, including
-   execute rights for RLS helpers and no `BYPASSRLS`.
-3. Review all RLS policies and permissions against actual endpoints, especially
-   moderation, applications/reviewers, user profile updates, and anonymous
+1. Review all RLS policies and permissions against feature APIs not yet
+   implemented, especially moderation, applications/reviewers, and anonymous
    protection intake.
-4. Define and seed role/permission codes via an approved controlled process.
-5. Add privacy/retention, consent, breach handling, file-storage, and
-   recovery/bootstrap procedures.
-6. Exercise policies under the exact production role and test both allowed and
-   denied cross-university and protection-data scenarios before deploying.
+2. Add email-verification delivery before treating email addresses as verified;
+   the registration flow deliberately leaves `email_verified_at` unset.
+3. Add malware scanning plus approved privacy, retention, consent, breach
+   handling, and recovery procedures.
+4. Exercise remaining policies under the exact production role, including
+   cross-university and protection-data denial cases, before deploying those
+   feature APIs.

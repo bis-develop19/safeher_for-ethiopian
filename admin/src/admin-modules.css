@@ -377,7 +377,7 @@ body.admin-module-route .app-shell--admin .page-heading { display: none; }
   min-height: 40px;
   font-size: 12px;
 }
-.admin-auth-demo-note {
+.admin-auth-security-note {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -390,7 +390,7 @@ body.admin-module-route .app-shell--admin .page-heading { display: none; }
   font-size: 9.5px;
   line-height: 1.55;
 }
-.admin-auth-demo-note svg { flex: 0 0 auto; margin-top: 2px; }
+.admin-auth-security-note svg { flex: 0 0 auto; margin-top: 2px; }
 .admin-auth-footer-copy {
   margin: 14px 0 0;
   color: #718096;

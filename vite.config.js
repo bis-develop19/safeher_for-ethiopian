@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 function dashboardPathFallback() {
@@ -28,6 +29,24 @@ function dashboardPathFallback() {
 }
 export default defineConfig({
     plugins: [react(), dashboardPathFallback()],
+    server: {
+        proxy: {
+            "/api": {
+                target: process.env.SAFEHER_BACKEND_URL || "http://127.0.0.1:3000",
+                changeOrigin: true,
+            },
+        },
+    },
+    resolve: {
+        alias: [
+            { find: /^@safeher\/utils$/, replacement: fileURLToPath(new URL("./packages/utils/src/index.js", import.meta.url)) },
+            { find: /^@safeher\/ui\/primitives$/, replacement: fileURLToPath(new URL("./packages/ui/src/DashboardPrimitives.jsx", import.meta.url)) },
+            { find: /^@safeher\/ui\/data$/, replacement: fileURLToPath(new URL("./packages/ui/src/data.js", import.meta.url)) },
+            { find: /^@safeher\/ui$/, replacement: fileURLToPath(new URL("./packages/ui/src/index.js", import.meta.url)) },
+            { find: /^@safeher\/i18n$/, replacement: fileURLToPath(new URL("./packages/i18n/src/index.js", import.meta.url)) },
+            { find: /^@safeher\/types$/, replacement: fileURLToPath(new URL("./packages/types/src/index.js", import.meta.url)) },
+        ],
+    },
     build: {
         rollupOptions: {
             input: [

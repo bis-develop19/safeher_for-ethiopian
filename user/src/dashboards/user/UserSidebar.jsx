@@ -14,7 +14,7 @@ export function UserSidebar({ route, go, mobileNav, signOut }) {
       {[...baseItems, ...pillarItems, ...extensionItems].map(({ path, title, icon: Icon }) => <button key={path} className={`nav-item ${route === path ? "nav-active" : ""}`} onClick={() => go(path)}><Icon size={17} strokeWidth={1.8}/><span>{title}</span>{path === "/protect" && <span className="nav-live-dot"/>}</button>)}
       <span className="nav-caption nav-caption-spaced">{t("navYourSpace")}</span>
       <button className={`nav-item ${route === "/settings" ? "nav-active" : ""}`} onClick={() => go("/settings")}><HeartHandshake size={17}/><span>{t("profile")}</span></button>
-      <button className="nav-item" onClick={() => go("/settings")}><CircleHelp size={17}/><span>{t("support")}</span></button>
+      <button className="nav-item" onClick={() => go("/protect")}><CircleHelp size={17}/><span>{t("support")}</span></button>
     </nav>
     <div className="sidebar-bottom"><div className="sidebar-quote"><Sparkles size={16}/><p>“{t("sidebarQuote")}”</p><small>{t("quoteAuthor")}</small></div><button className="nav-item signout-item" onClick={signOut}><LogOut size={17}/><span>{t("signOut")}</span></button><div className="sidebar-legal">SAFEHER · {t("slogan")}</div></div>
   </aside>;
