@@ -3,9 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -p tsconfig.json && vite build",
-    "preview": "vite preview"
+    "dev": "vite --config ../vite.config.js .. --open /mentor/dashboard",
+    "build": "vite build",
+    "preview": "vite preview --config ../vite.config.js .."
   },
   "dependencies": {
     "@safeher/i18n": "1.0.0",

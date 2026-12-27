@@ -14,7 +14,10 @@
     "dev:user": "vite --open /user/dashboard",
     "dev:mentor": "vite --open /mentor/dashboard",
     "dev:admin": "vite --open /admin/dashboard",
-    "build": "tsc -b && vite build",
+    "build": "vite build",
+    "build:user": "npm run build --workspace=@safeher/user-app",
+    "build:mentor": "npm run build --workspace=@safeher/mentor-app",
+    "build:admin": "npm run build --workspace=@safeher/admin-app",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -25,14 +28,10 @@
     "react-i18next": "^15.4.0"
   },
   "devDependencies": {
-    "@types/node": "^22.20.8",
-    "@types/react": "^18.3.18",
-    "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.1",
     "tailwindcss": "^3.4.17",
-    "typescript": "~5.7.2",
     "vite": "^6.0.7"
   }
 }

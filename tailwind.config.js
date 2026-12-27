@@ -1,11 +1,13 @@
+import { fileURLToPath } from "node:url";
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
-    "./index.html",
-    "./admin/**/*.{html,ts,tsx}",
-    "./user/**/*.{html,ts,tsx}",
-    "./mentor/**/*.{html,ts,tsx}",
-    "./packages/**/*.{ts,tsx}",
+    fileURLToPath(new URL("./index.html", import.meta.url)),
+    fileURLToPath(new URL("./admin/**/*.{html,js,jsx}", import.meta.url)),
+    fileURLToPath(new URL("./user/**/*.{html,js,jsx}", import.meta.url)),
+    fileURLToPath(new URL("./mentor/**/*.{html,js,jsx}", import.meta.url)),
+    fileURLToPath(new URL("./packages/**/*.{js,jsx}", import.meta.url)),
   ],
   theme: { extend: {} },
   plugins: [],

@@ -20,6 +20,10 @@
 .mentor-welcome { min-height: 160px; }
 .mentor-welcome h2 { margin: 7px 0 8px; font-family: Georgia, serif; font-size: clamp(22px, 2.4vw, 29px); }
 .mentor-welcome p { max-width: 580px; line-height: 1.6; }
+.mentor-assigned-university { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; min-width: 190px; padding: 10px 12px; border: 1px solid rgba(212,175,55,.34); border-radius: 9px; background: rgba(255,255,255,.72); color: #6d5a22; }
+.mentor-assigned-university svg { grid-row: 1 / span 2; }
+.mentor-assigned-university span { font-size: 8px; letter-spacing: .08em; text-transform: uppercase; }
+.mentor-assigned-university strong { font-size: 10px; line-height: 1.35; }
 .mentor-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .mentor-stat-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .mentor-stat-card { position: relative; min-width: 0; padding: 15px; border: 1px solid #edf0f4; border-radius: 11px; background: #fff; box-shadow: 0 4px 14px rgba(27,43,65,.035); }

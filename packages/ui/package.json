@@ -3,9 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "exports": {
-    ".": "./src/index.ts",
-    "./data": "./src/data.ts",
-    "./primitives": "./src/DashboardPrimitives.tsx"
+    ".": "./src/index.js",
+    "./data": "./src/data.js",
+    "./primitives": "./src/DashboardPrimitives.jsx"
   },
   "dependencies": {
     "@safeher/i18n": "1.0.0",

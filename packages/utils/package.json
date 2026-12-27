@@ -2,8 +2,9 @@
   "name": "@safeher/utils",
   "private": true,
   "version": "1.0.0",
+  "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.js"
   },
   "dependencies": {
     "@safeher/types": "1.0.0"

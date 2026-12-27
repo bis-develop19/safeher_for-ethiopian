@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.js"
   },
   "dependencies": {
     "lucide-react": "^0.468.0"
