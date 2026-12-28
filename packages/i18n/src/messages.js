@@ -1,5 +1,6 @@
 const rows = [
     ["confirmPassword", "Confirm password", "የይለፍ ቃል ያረጋግጡ", "መሕለፊ ቃል ኣረጋግጺ", "Jecha iccitii mirkaneessi", "Xaqiiji erayga sirta ah"],
+    ["profilePhoto", "Profile photo (JPEG, PNG, or WebP; up to 10 MB)", "የመገለጫ ፎቶ (JPEG፣ PNG ወይም WebP፤ እስከ 10 MB)", "ስእሊ መገለጺ (JPEG፣ PNG ወይ WebP፤ ክሳብ 10 MB)", "Suuraa profaayila (JPEG, PNG, yookaan WebP; hanga 10 MB)", "Sawirka astaanta (JPEG, PNG ama WebP; ilaa 10 MB)"],
     ["passwordMismatchError", "Passwords do not match.", "የይለፍ ቃሎቹ አይዛመዱም።", "መሕለፊ ቃላት ኣይሰማምዑን።", "Jechoonni iccitii wal hin siman.", "Erayada sirta ahi isma waafaqaan."],
     ["showPassword", "Show password", "የይለፍ ቃል አሳይ", "መሕለፊ ቃል ኣርኢ", "Jecha iccitii agarsiisi", "Muuji erayga sirta ah"],
     ["hidePassword", "Hide password", "የይለፍ ቃል ደብቅ", "መሕለፊ ቃል ሓብኢ", "Jecha iccitii dhoksi", "Qari erayga sirta ah"],

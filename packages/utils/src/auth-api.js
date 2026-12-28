@@ -127,6 +127,7 @@ function normalizeUser(user) {
         roles: user.roles,
         universityId: user.universityId || null,
         universityName: user.universityName || null,
+        profileFileId: user.profileFileId || null,
     };
 }
 
@@ -165,7 +166,9 @@ export async function registerUserAccount({ fullName, email, password, universit
 }
 
 export async function signInWithPassword(app, email, password, expectedRole) {
+    const previousToken = getAccessToken(app);
     clearAccessToken(app);
+    await safeRevoke(previousToken);
     const result = await apiRequest("/auth/login", {
         method: "POST",
         body: JSON.stringify({
@@ -239,6 +242,57 @@ export async function updateCurrentUserProfile(app, updates) {
         body: JSON.stringify(updates),
     });
     return normalizeUser(result?.user);
+}
+
+export async function fetchCurrentUserProfile(app) {
+    const token = getAccessToken(app);
+    if (!token) {
+        throw new SafeherApiError(401, "UNAUTHORIZED", "Authentication required");
+    }
+    const result = await apiRequest("/users/me", { token });
+    return normalizeUser(result?.user);
+}
+
+export async function uploadProfileImage(app, file) {
+    const token = getAccessToken(app);
+    if (!token) {
+        throw new SafeherApiError(401, "UNAUTHORIZED", "Authentication required");
+    }
+    if (!(file instanceof Blob) || file.size === 0) {
+        throw new SafeherApiError(400, "FILE_REQUIRED", "Choose a profile image to upload.");
+    }
+    if (!new Set(["image/jpeg", "image/png", "image/webp"]).has(file.type)) {
+        throw new SafeherApiError(415, "UNSUPPORTED_FILE_TYPE", "Choose a JPEG, PNG, or WebP image.");
+    }
+    if (file.size > 10 * 1024 * 1024) {
+        throw new SafeherApiError(413, "FILE_TOO_LARGE", "Profile images must be smaller than 10 MB.");
+    }
+    const body = new FormData();
+    body.append("file", file);
+    const result = await apiRequest("/files/profile", {
+        method: "POST",
+        token,
+        body,
+    });
+    if (typeof result?.file?.id !== "string" || !result.file.id) {
+        throw new SafeherApiError(500, "INVALID_RESPONSE", "The uploaded profile image could not be loaded.");
+    }
+    return result.file;
+}
+
+export async function fetchPrivateFileUrl(app, fileId) {
+    const token = getAccessToken(app);
+    if (!token) {
+        throw new SafeherApiError(401, "UNAUTHORIZED", "Authentication required");
+    }
+    if (typeof fileId !== "string" || !fileId) {
+        throw new SafeherApiError(400, "FILE_REQUIRED", "A file identifier is required.");
+    }
+    const result = await apiRequest(`/files/${encodeURIComponent(fileId)}/download`, { token });
+    if (typeof result?.url !== "string" || !result.url) {
+        throw new SafeherApiError(500, "INVALID_RESPONSE", "The file download link could not be loaded.");
+    }
+    return result.url;
 }
 
 export async function fetchCurrentMentorProfile() {

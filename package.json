@@ -18,6 +18,7 @@
     "build:user": "npm run build --workspace=@safeher/user-app",
     "build:mentor": "npm run build --workspace=@safeher/mentor-app",
     "build:admin": "npm run build --workspace=@safeher/admin-app",
+    "test:admin-auth": "npm run test:auth --workspace=@safeher/admin-app",
     "preview": "vite preview"
   },
   "dependencies": {

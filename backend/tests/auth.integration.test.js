@@ -5,7 +5,6 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const dotenv = require('dotenv');
-const bcrypt = require('bcrypt');
 const { Pool } = require('pg');
 
 dotenv.config({
@@ -18,6 +17,7 @@ const { checkDatabaseConnection, closeDatabase } = require('../src/config/databa
 
 test('Neon-backed registration, login, role access, profiles, and private upload', {
   skip: process.env.SAFEHER_ALLOW_DATABASE_TESTS !== 'true'
+    || !(process.env.SAFEHER_TEST_MAIN_ADMIN_PASSWORD || process.env.BOOTSTRAP_ADMIN_PASSWORD)
 }, async () => {
   assert.ok(process.env.DATABASE_URL, 'DATABASE_URL is required');
   const pool = new Pool({
@@ -44,17 +44,19 @@ test('Neon-backed registration, login, role access, profiles, and private upload
     assert.equal(roleCheck.rows[0].rolbypassrls, false);
 
     const activeAdmin = await pool.query(
-      `SELECT count(*)::int AS count FROM user_roles
-       WHERE role_code = 'main_admin' AND revoked_at IS NULL`
+      `SELECT u.id, u.email
+       FROM user_roles AS ur
+       JOIN users AS u ON u.id = ur.user_id
+       WHERE ur.role_code = 'main_admin' AND ur.revoked_at IS NULL
+         AND u.status = 'active' AND u.deleted_at IS NULL`
     );
-    assert.equal(activeAdmin.rows[0].count, 0, 'Integration tests require no active Main Admin');
+    assert.equal(activeAdmin.rowCount, 1, 'Integration tests require the single provisioned Main Admin');
+    const adminEmail = activeAdmin.rows[0].email;
+    const adminId = activeAdmin.rows[0].id;
+    const adminPassword = process.env.SAFEHER_TEST_MAIN_ADMIN_PASSWORD
+      || process.env.BOOTSTRAP_ADMIN_PASSWORD;
 
     const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
-    const adminEmail = 'safeher-test-admin-' + suffix + '@example.com';
-    const adminPassword = crypto.randomBytes(18).toString('base64url');
-    const adminId = crypto.randomUUID();
-    userIds.push(adminId);
-    trackedEmails.push(adminEmail);
 
     const university = await pool.query(
       `INSERT INTO universities (code, name, city, region, country_code)
@@ -63,29 +65,6 @@ test('Neon-backed registration, login, role access, profiles, and private upload
       ['T' + suffix.slice(0, 9).toUpperCase(), 'SAFEHER Test ' + suffix]
     );
     universityId = university.rows[0].id;
-
-    await pool.query('BEGIN');
-    try {
-      const passwordHash = await bcrypt.hash(adminPassword, 12);
-      await pool.query(
-        `INSERT INTO users (id, email, password_hash, full_name, status)
-         VALUES ($1, $2, $3, 'Temporary Integration Admin', 'active')`,
-        [adminId, adminEmail, passwordHash]
-      );
-      await pool.query(
-        `INSERT INTO user_roles (user_id, role_id, role_code)
-         SELECT $1, id, 'main_admin' FROM roles WHERE code = 'main_admin'`,
-        [adminId]
-      );
-      await pool.query(
-        `INSERT INTO admins (user_id, role_code) VALUES ($1, 'main_admin')`,
-        [adminId]
-      );
-      await pool.query('COMMIT');
-    } catch (error) {
-      await pool.query('ROLLBACK');
-      throw error;
-    }
 
     const email = 'safeher-test-user-' + suffix + '@example.com';
     trackedEmails.push(email);

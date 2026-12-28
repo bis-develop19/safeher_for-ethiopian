@@ -59,10 +59,11 @@ URLs are signed and expire after five minutes.
 
 - `npm test` runs unit tests and skips the destructive-to-data integration
   suite unless explicitly enabled.
-- In PowerShell, run `$env:SAFEHER_ALLOW_DATABASE_TESTS='true'; npm run
-  test:integration` to exercise Neon and Cloudinary using temporary records;
-  the suite removes its records and uploaded asset. It refuses to proceed if
-  an active Main Admin already exists.
+- In PowerShell, set `$env:SAFEHER_TEST_MAIN_ADMIN_PASSWORD` to the provisioned
+  Main Admin password, then set `$env:SAFEHER_ALLOW_DATABASE_TESTS='true'` and
+  run `npm run test:integration`. It tests against the existing single Main
+  Admin and cleans up only its own temporary user/university records and
+  uploaded assets; it never creates or removes an administrator.
 - `npm run test:database` checks the Neon connection under `safeher_api`.
 - `npm run test:cloudinary` checks Cloudinary credentials without printing
   them.

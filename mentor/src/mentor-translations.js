@@ -176,7 +176,7 @@ const rows = [
     ["profile.professionalLinks", "Professional links", "ሙያዊ አገናኞች", "መራኸቢታት ሞያ", "Geessituu ogummaa", "Xiriirro xirfadeed"],
     ["profile.verification", "Verification status", "የማረጋገጫ ሁኔታ", "ኩነታት ምርግጋጽ", "Haala mirkaneessaa", "Xaaladda xaqiijinta"],
     ["profile.verified", "Verified mentor", "የተረጋገጠ አማካሪ", "ዝተረጋገጸ ኣማኻሪ", "Gorsaa mirkanaa'e", "Hage la xaqiijiyey"],
-    ["profile.photo", "Profile photo (selection is temporary)", "የመገለጫ ፎቶ (ምርጫው ጊዜያዊ ነው)", "ስእሊ መገለጺ (ምርጫ ግዝያዊ እዩ)", "Suuraa profaayila (filannoon yeroo muraasaaf)", "Sawirka astaanta (doorashadu waa ku-meel-gaar)"],
+    ["profile.photo", "Profile photo (JPEG, PNG, or WebP; up to 10 MB)", "የመገለጫ ፎቶ (JPEG፣ PNG ወይም WebP፤ እስከ 10 MB)", "ስእሊ መገለጺ (JPEG፣ PNG ወይ WebP፤ ክሳብ 10 MB)", "Suuraa profaayila (JPEG, PNG, yookaan WebP; hanga 10 MB)", "Sawirka astaanta (JPEG, PNG ama WebP; ilaa 10 MB)"],
     ["notifications.title", "Notifications", "ማሳወቂያዎች", "ምልክታታት", "Beeksisawwan", "Ogeysiisyada"],
     ["notifications.markRead", "Mark as read", "እንደተነበበ ምልክት አድርግ", "ከም ዝተነበበ ምልክት ግበሪ", "Kan dubbifame godhi", "U calaamadee akhris"],
     ["notifications.markAllRead", "Mark all as read", "ሁሉንም እንደተነበቡ ምልክት አድርግ", "ኩሉ ከም ዝተነበበ ምልክት ግበሪ", "Hunda kan dubbifame godhi", "Dhammaan u calaamadee akhris"],

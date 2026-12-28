@@ -6,7 +6,7 @@ import { formatDate, formatNumber, formatTime } from "@safeher/i18n";
 import { SafeherLogo } from "./SafeherLogo";
 import { OpportunityIcon, SectionHeading } from "./DashboardPrimitives";
 import { courses, extensions, mentorStudents, opportunities, pillars } from "./data";
-import { SafeherApiError, clearLegacyDemoAuthStorage, currentRoute, entryFor, fetchActiveUniversities, formatName, isProtectedRoute, navigate, readSafeherDemoState, registerUserAccount, restoreAuthSession, roleLabel, safeherDemoStateEvent, signInWithPassword, signOutSession, updateCurrentUserProfile, } from "@safeher/utils";
+import { SafeherApiError, clearLegacyDemoAuthStorage, currentRoute, entryFor, fetchActiveUniversities, fetchCurrentUserProfile, fetchPrivateFileUrl, formatName, isProtectedRoute, navigate, readSafeherDemoState, registerUserAccount, restoreAuthSession, roleLabel, safeherDemoStateEvent, signInWithPassword, signOutSession, updateCurrentUserProfile, uploadProfileImage, } from "@safeher/utils";
 export function PlatformApp({ config, components }) {
     const { application, routes } = { application: config.role, routes: config.routes };
     const { t, i18n } = useTranslation();
@@ -19,6 +19,9 @@ export function PlatformApp({ config, components }) {
     const [notificationsOpen, setNotificationsOpen] = useState(false);
     const [authUser, setAuthUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
+    const [profileImageUrl, setProfileImageUrl] = useState("");
+    const [profileFileId, setProfileFileId] = useState("");
+    const [profileImageError, setProfileImageError] = useState("");
     const [saved, setSaved] = useState([]);
     const [filter, setFilter] = useState("all");
     const [demoState, setDemoState] = useState(readSafeherDemoState);
@@ -49,6 +52,51 @@ export function PlatformApp({ config, components }) {
             active = false;
         };
     }, [application]);
+    useEffect(() => {
+        let active = true;
+        if (!authUser) {
+            setProfileImageUrl("");
+            setProfileFileId("");
+            setProfileImageError("");
+            return () => {
+                active = false;
+            };
+        }
+        fetchCurrentUserProfile(application)
+            .then(async (profile) => {
+            const fileId = profile.profileFileId || "";
+            const url = fileId ? await fetchPrivateFileUrl(application, fileId) : "";
+            if (active) {
+                setProfileFileId(fileId);
+                setProfileImageUrl(url);
+                setProfileImageError("");
+            }
+        })
+            .catch((error) => {
+            if (active) {
+                setProfileImageError(error instanceof SafeherApiError ? error.message : t("registrationUnavailableError"));
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [application, authUser?.id, t]);
+    useEffect(() => {
+        if (!profileFileId || !authUser)
+            return;
+        const refreshUrl = async () => {
+            try {
+                const url = await fetchPrivateFileUrl(application, profileFileId);
+                setProfileImageUrl(url);
+                setProfileImageError("");
+            }
+            catch (error) {
+                setProfileImageError(error instanceof SafeherApiError ? error.message : t("registrationUnavailableError"));
+            }
+        };
+        const interval = window.setInterval(refreshUrl, 4 * 60 * 1000);
+        return () => window.clearInterval(interval);
+    }, [application, authUser, profileFileId, t]);
     useEffect(() => {
         const syncDemoState = () => setDemoState(readSafeherDemoState());
         window.addEventListener(safeherDemoStateEvent, syncDemoState);
@@ -103,6 +151,10 @@ export function PlatformApp({ config, components }) {
     useEffect(() => {
         if (authLoading)
             return;
+        if (authRole === application && (route === "/sign-in" || route === "/create-account")) {
+            navigate("/dashboard");
+            return;
+        }
         if (isProtectedRoute(route) && !authRole) {
             navigate(`/sign-in?next=${encodeURIComponent(route)}`);
             return;
@@ -269,6 +321,8 @@ export function PlatformApp({ config, components }) {
                     name: displayName || formatName(userEmail),
                     email: userEmail,
                     university: studentUniversity?.name || "—",
+                    imageUrl: profileImageUrl,
+                    imageError: profileImageError,
                 }}
             />;
         return <components.Home name={displayName || formatName(userEmail)} go={go} openModal={setModal} showToast={showToast} toggleSaved={toggleSaved} saved={saved}/>;
@@ -292,10 +346,17 @@ export function PlatformApp({ config, components }) {
         type={modal}
         close={() => setModal(null)}
         showToast={showToast}
-        profile={{ name: displayName || formatName(userEmail), email: userEmail, university: studentUniversity?.name || "—" }}
+        profile={{ name: displayName || formatName(userEmail), email: userEmail, university: studentUniversity?.name || "—", imageUrl: profileImageUrl }}
         onProfileSave={async (profile) => {
             const updated = await updateCurrentUserProfile(application, { fullName: profile.name });
             setAuthUser(updated);
+            if (profile.imageFile) {
+                const file = await uploadProfileImage(application, profile.imageFile);
+                const url = await fetchPrivateFileUrl(application, file.id);
+                setProfileFileId(file.id);
+                setProfileImageUrl(url);
+                setProfileImageError("");
+            }
         }}
       />}
       {toast && <Toast message={toast}/>}
@@ -520,7 +581,7 @@ function MaterialsPage({ showToast }) {
 function SettingsPage({ showToast, openModal, profile }) {
     const { t } = useTranslation();
     const initials = profile.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
-    return <div className="settings-layout"><section className="panel settings-card"><span className="avatar avatar-gold settings-avatar">{initials}</span><span className="eyebrow">{t("yourProfile")}</span><h2>{profile.name}</h2><p>{t("fieldComputerScience")} · {profile.university}</p><div className="settings-details"><span><small>{t("email")}</small><b>{profile.email}</b></span><span><small>{t("memberSince")}</small><b>{t("memberSinceDate")}</b></span><span><small>{t("interests")}</small><b>{t("profileInterests")}</b></span></div><button className="button button-outline" onClick={() => openModal("profile")}>{t("editProfile")} <ArrowRight size={15}/></button></section><section className="panel settings-card"><span className="eyebrow">{t("preferences")}</span><h3>{t("makeSafeherYours")}</h3><PreferenceToggle titleKey="learningReminders" detailKey="learningReminderDesc"/><PreferenceToggle titleKey="opportunityAlerts" detailKey="opportunityAlertsDesc"/><PreferenceToggle titleKey="communityUpdates" detailKey="communityUpdatesDesc"/><button className="button button-primary" onClick={() => showToast(t("preferencesSaved"))}>{t("savePreferences")}</button></section></div>;
+    return <div className="settings-layout"><section className="panel settings-card"><span className="avatar avatar-gold settings-avatar">{profile.imageUrl ? <img className="profile-avatar-image" src={profile.imageUrl} alt=""/> : initials}</span><span className="eyebrow">{t("yourProfile")}</span><h2>{profile.name}</h2><p>{t("fieldComputerScience")} · {profile.university}</p>{profile.imageError && <p className="form-error" role="status">{profile.imageError}</p>}<div className="settings-details"><span><small>{t("email")}</small><b>{profile.email}</b></span><span><small>{t("memberSince")}</small><b>{t("memberSinceDate")}</b></span><span><small>{t("interests")}</small><b>{t("profileInterests")}</b></span></div><button className="button button-outline" onClick={() => openModal("profile")}>{t("editProfile")} <ArrowRight size={15}/></button></section><section className="panel settings-card"><span className="eyebrow">{t("preferences")}</span><h3>{t("makeSafeherYours")}</h3><PreferenceToggle titleKey="learningReminders" detailKey="learningReminderDesc"/><PreferenceToggle titleKey="opportunityAlerts" detailKey="opportunityAlertsDesc"/><PreferenceToggle titleKey="communityUpdates" detailKey="communityUpdatesDesc"/><button className="button button-primary" onClick={() => showToast(t("preferencesSaved"))}>{t("savePreferences")}</button></section></div>;
 }
 function PreferenceToggle({ titleKey, detailKey }) {
     const [enabled, setEnabled] = useState(true);
@@ -745,13 +806,17 @@ function Modal({ type, close, showToast, profile, onProfileSave }) {
         if (detailType === "profile") {
             const data = new FormData(event.currentTarget);
             const name = String(data.get("name") || "").trim();
+            const image = data.get("profileImage");
             try {
-                await onProfileSave?.({ name });
+                await onProfileSave?.({
+                    name,
+                    imageFile: image instanceof Blob && image.size ? image : null,
+                });
                 close();
                 showToast(t("changesSaved"));
             }
-            catch {
-                showToast(t("registrationUnavailableError"));
+            catch (error) {
+                showToast(error instanceof SafeherApiError ? error.message : t("registrationUnavailableError"));
             }
             return;
         }
@@ -766,7 +831,7 @@ function Modal({ type, close, showToast, profile, onProfileSave }) {
         close(); }}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-heading"><div><span className="eyebrow">{report ? t("confidentialSpace") : t("workspace")}</span><h2 id="modal-title">{title}</h2></div><button className="icon-button" onClick={close} aria-label={t("closeDialog")}><X size={20}/></button></div>
     {submitted ? <div className="report-confirmation"><span><Check size={24}/></span><h3>{t("reportReceived")}</h3><p>{t("reportDisclaimer")}</p><button className="button button-primary" onClick={close}>{t("close")}</button></div> : <form onSubmit={handleSubmit} noValidate className="modal-form">
       {report ? <><div className="demo-warning"><ShieldCheck size={17}/><span>{t("reportDisclaimer")} {t("emergencyServiceNotice")}</span></div><label>{t("reportType")}<select required defaultValue=""><option value="" disabled>{t("selectSupportTopic")}</option><option>{t("personalSafety")}</option><option>{t("harassmentDiscrimination")}</option><option>{t("wellbeingEmotionalSupport")}</option><option>{t("academicWorkplaceConcern")}</option><option>{t("otherSupport")}</option></select></label><label>{t("details")}<textarea rows={4} placeholder={t("reportPlaceholder")}/></label><label className="checkbox-line"><input type="checkbox"/> {t("anonymous")}</label></>
-                : detailType === "profile" ? <><label>{t("fullName")}<input name="name" required defaultValue={profile?.name || ""}/></label><label>{t("emailAddress")}<input name="email" type="email" readOnly aria-readonly="true" defaultValue={profile?.email || ""}/></label></>
+                : detailType === "profile" ? <><span className="avatar avatar-gold settings-avatar">{profile?.imageUrl ? <img className="profile-avatar-image" src={profile.imageUrl} alt=""/> : (profile?.name || "M").split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span><label>{t("fullName")}<input name="name" required defaultValue={profile?.name || ""}/></label><label>{t("emailAddress")}<input name="email" type="email" readOnly aria-readonly="true" defaultValue={profile?.email || ""}/></label><label>{t("profilePhoto")}<input name="profileImage" type="file" accept="image/jpeg,image/png,image/webp"/></label></>
                 : founderStory ? <div className="profile-modal-info"><h3>{type.name}</h3><p>{t(type.categoryKey)}</p><p>{t(type.descriptionKey)}</p></div>
                 : detailType === "founder-journey" ? <div className="profile-modal-info"><h3>{t("innovationChallenge")}</h3><p>{t("challengeDescription")}</p></div>
                 : detailType === "founder-stories" ? <div className="profile-modal-info"><h3>{t("madeByWomen")}</h3><p>{t("founderMimiDescription")}</p><p>{t("founderTenaDescription")}</p><p>{t("founderSheCodesDescription")}</p></div>

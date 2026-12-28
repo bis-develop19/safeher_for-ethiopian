@@ -78,6 +78,9 @@ function adminSession(user) {
 }
 
 async function revokeToken(token) {
+    if (!token) {
+        return;
+    }
     try {
         await request("/auth/logout", { method: "POST", token });
     }
@@ -87,7 +90,9 @@ async function revokeToken(token) {
 }
 
 export async function signInMainAdmin(email, password) {
+    const previousToken = window.sessionStorage.getItem(accessTokenKey);
     clearStoredSession();
+    await revokeToken(previousToken);
     const result = await request("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),

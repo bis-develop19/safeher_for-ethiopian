@@ -192,7 +192,7 @@ const rows = [
     ["auth.emailLabel", "Email Address", "የኢሜይል አድራሻ", "ኣድራሻ ኢመይል", "Teessoo Imeelii", "Cinwaanka Iimaylka"],
     ["auth.passwordLabel", "Password", "የይለፍ ቃል", "መሕለፊ ቃል", "Jecha Iccitii", "Furaha sirta ah"],
     ["auth.forgotPassword", "Forgot Password", "የይለፍ ቃል ረሱ?", "መሕለፊ ቃል ረሲዕካ?", "Jecha iccitii irraanfatte?", "Ma ilowday furaha?"],
-    ["auth.passwordPlaceholder", "Enter at least 8 characters", "ቢያንስ 8 ቁምፊዎችን ያስገቡ", "ብውሕዱ 8 ፊደላት ኣእቱ", "Yoo xiqqaate qubee 8 galchi", "Geli ugu yaraan 8 xaraf"],
+    ["auth.passwordPlaceholder", "Enter your password", "የይለፍ ቃልዎን ያስገቡ", "መሕለፊ ቃልኩም ኣእቱ", "Jecha iccitii kee galchi", "Geli furahaaga sirta ah"],
     ["auth.showPassword", "Show password", "የይለፍ ቃል አሳይ", "መሕለፊ ቃል ኣርኢ", "Jecha iccitii agarsiisi", "Muuji furaha"],
     ["auth.hidePassword", "Hide password", "የይለፍ ቃል ደብቅ", "መሕለፊ ቃል ሕባእ", "Jecha iccitii dhoksi", "Qari furaha"],
     ["auth.invalidEmail", "Enter a valid email address.", "ትክክለኛ ኢሜይል ያስገቡ።", "ቅኑዕ ኢመይል ኣእቱ።", "Imeelii sirrii galchi.", "Geli iimayl sax ah."],

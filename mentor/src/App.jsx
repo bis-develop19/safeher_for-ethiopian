@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Building2, CalendarDays, Check, ClipboardCheck, C
 import { useTranslation } from "react-i18next";
 import { DashboardHeader, SafeherLogo } from "@safeher/ui";
 import i18n, { changeLanguage, formatDate, formatNumber, formatTime, supportedLanguages } from "@safeher/i18n";
-import { SafeherApiError, clearLegacyDemoAuthStorage, fetchCurrentMentorProfile, restoreAuthSession, signInWithPassword, signOutSession, updateCurrentMentorProfile, updateCurrentUserProfile } from "@safeher/utils";
+import { SafeherApiError, clearLegacyDemoAuthStorage, fetchCurrentMentorProfile, fetchCurrentUserProfile, fetchPrivateFileUrl, restoreAuthSession, signInWithPassword, signOutSession, updateCurrentMentorProfile, updateCurrentUserProfile, uploadProfileImage } from "@safeher/utils";
 import { initialAssessments, initialConversations, initialCourses, initialLessons, initialMaterials, initialNotifications, initialSessions, initialStudents, } from "./mentor-data";
 import { isMentorPath, mentorNavigation, mentorPath, sectionFromPath } from "./routes";
 import { mentorTranslations } from "./mentor-translations";
@@ -37,6 +37,9 @@ export function App() {
     const [authLoading, setAuthLoading] = useState(true);
     const [authBusy, setAuthBusy] = useState(false);
     const [authError, setAuthError] = useState("");
+    const [profileImageUrl, setProfileImageUrl] = useState("");
+    const [profileFileId, setProfileFileId] = useState("");
+    const [profileLoadError, setProfileLoadError] = useState("");
     const role = authUser?.roles?.includes("mentor") ? "mentor" : null;
     const email = authUser?.email || "";
     const demoAccountStatus = authUser?.status;
@@ -66,15 +69,15 @@ export function App() {
     const [sessionReminders, setSessionReminders] = useState(true);
     const [compactDisplay, setCompactDisplay] = useState(false);
     const [profile, setProfile] = useState({
-        name: "Dr. Hana Bekele",
-        university: "Addis Ababa University",
-        department: "demo.computerScience",
-        bio: "demo.profileBio",
-        qualifications: "demo.profileQualification",
-        expertise: "demo.profileExpertise",
-        subjects: "demo.profileSubjects",
-        experience: "12",
-        links: "https://example.org/hana-bekele",
+        name: "",
+        university: "",
+        department: "",
+        bio: "",
+        qualifications: "",
+        expertise: "",
+        subjects: "",
+        experience: "",
+        links: "",
     });
     const route = routeFromLocation();
     const activeSection = (route && route !== "sign-in" && route !== "create-account" ? route : "dashboard");
@@ -125,27 +128,54 @@ export function App() {
         if (!role)
             return;
         let active = true;
-        fetchCurrentMentorProfile()
-            .then((mentorProfile) => {
-            if (!active || !mentorProfile)
+        Promise.all([
+            fetchCurrentMentorProfile(),
+            fetchCurrentUserProfile("mentor"),
+        ])
+            .then(async ([mentorProfile, userProfile]) => {
+            if (!active)
                 return;
+            const fileId = userProfile.profileFileId || "";
+            const imageUrl = fileId ? await fetchPrivateFileUrl("mentor", fileId) : "";
+            if (!active)
+                return;
+            setProfileFileId(fileId);
+            setProfileImageUrl(imageUrl);
+            setProfileLoadError("");
             setProfile((current) => ({
                 ...current,
-                bio: mentorProfile.bio ?? current.bio,
-                qualifications: mentorProfile.qualifications ?? current.qualifications,
-                expertise: mentorProfile.expertise ?? current.expertise,
-                experience: mentorProfile.experienceYears !== null && mentorProfile.experienceYears !== undefined
+                bio: mentorProfile?.bio ?? "",
+                qualifications: mentorProfile?.qualifications ?? "",
+                expertise: mentorProfile?.expertise ?? "",
+                experience: mentorProfile?.experienceYears !== null && mentorProfile?.experienceYears !== undefined
                     ? String(mentorProfile.experienceYears)
-                    : current.experience,
+                    : "",
             }));
         })
-            .catch(() => {
-            // Keep existing defaults if mentor profile details are empty or unreachable.
+            .catch((error) => {
+            if (active) {
+                setProfileLoadError(error instanceof SafeherApiError ? error.message : t("registrationUnavailableError"));
+            }
         });
         return () => {
             active = false;
         };
-    }, [role]);
+    }, [role, t]);
+    useEffect(() => {
+        if (!role || !profileFileId)
+            return;
+        const refreshUrl = async () => {
+            try {
+                setProfileImageUrl(await fetchPrivateFileUrl("mentor", profileFileId));
+                setProfileLoadError("");
+            }
+            catch (error) {
+                setProfileLoadError(error instanceof SafeherApiError ? error.message : t("registrationUnavailableError"));
+            }
+        };
+        const interval = window.setInterval(refreshUrl, 4 * 60 * 1000);
+        return () => window.clearInterval(interval);
+    }, [profileFileId, role, t]);
     useEffect(() => {
         if (assignedUniversity?.name) {
             setProfile((current) => ({ ...current, university: assignedUniversity.name }));
@@ -257,6 +287,8 @@ export function App() {
             // Token cleared locally.
         }
         setAuthUser(null);
+        setProfileImageUrl("");
+        setProfileFileId("");
         navigate(`${mentorPath("sign-in")}?next=${encodeURIComponent(returnPath)}`);
     };
     const courseTitle = (course) => course.titleKey ? mt(course.titleKey) : course.title;
@@ -448,7 +480,7 @@ export function App() {
         return <div className="mentor-auth-loading" aria-live="polite">{mt("common.loading")}</div>;
     }
     if (!role && route === "sign-in") {
-        return <MentorSignIn onSubmit={signIn} onHome={() => navigate(mentorPath("dashboard"))} message={authError || toast} busy={authBusy} t={mt}/>;
+        return <MentorSignIn onSubmit={signIn} onHome={() => navigate(mentorPath("dashboard"))} message={authError || toast} busy={authBusy} t={mt} signInLabel={t("signIn")}/>;
     }
     const universityLabel = assignedUniversity?.name || "—";
     const pageTitle = mt(`nav.${activeSection}`);
@@ -620,6 +652,7 @@ export function App() {
             const nextExpertise = String(data.get("expertise") || "").trim();
             const nextExperience = String(data.get("experience") || "").trim();
             const parsedExperience = nextExperience === "" ? null : Number(nextExperience);
+            const image = data.get("profileImage");
             try {
                 const updatedUser = await updateCurrentUserProfile("mentor", { fullName: nextName });
                 await updateCurrentMentorProfile({
@@ -640,15 +673,24 @@ export function App() {
                     experience: nextExperience,
                     links: String(data.get("links") || ""),
                 });
+                if (image instanceof Blob && image.size) {
+                    const uploaded = await uploadProfileImage("mentor", image);
+                    setProfileFileId(uploaded.id);
+                    setProfileImageUrl(await fetchPrivateFileUrl("mentor", uploaded.id));
+                }
+                setProfileLoadError("");
                 showToast(mt("toast.saved"));
             }
-            catch {
-                showToast(t("registrationUnavailableError"));
+            catch (error) {
+            const message = error instanceof SafeherApiError ? error.message : t("registrationUnavailableError");
+            setProfileLoadError(message);
+            showToast(message);
             }
         };
         return <div className="mentor-page-stack">
       <PageIntro eyebrow={mt("nav.profile")} title={mt("profile.title")} description={mt("profile.verification")}/>
-      <section className="mentor-panel"><div className="mentor-profile-banner"><Avatar name={profile.name}/><div><h2>{profile.name}</h2><p>{universityLabel} · {localizedText(profile.department)}</p><StatusBadge status="approved" t={mt}/> <span className="mentor-role-chip">{mt("profile.verified")}</span></div>      <span className="mentor-role-chip">{mt("profile.roleMentor")}</span></div>
+      <section className="mentor-panel"><div className="mentor-profile-banner"><Avatar name={profile.name || mentorName} imageUrl={profileImageUrl}/><div><h2>{profile.name || mentorName}</h2><p>{universityLabel}</p><StatusBadge status="approved" t={mt}/> <span className="mentor-role-chip">{mt("profile.verified")}</span></div>      <span className="mentor-role-chip">{mt("profile.roleMentor")}</span></div>
+        {profileLoadError && <p className="form-error" role="status">{profileLoadError}</p>}
         <form className="mentor-form-grid" onSubmit={saveProfile}>
           <Field label={mt("common.name")}><input name="name" required defaultValue={profile.name}/></Field>
           <Field label={mt("common.email")}><input type="email" name="email" value={email} readOnly/></Field>
@@ -660,7 +702,7 @@ export function App() {
           <Field label={mt("profile.expertise")}><input name="expertise" defaultValue={localizedText(profile.expertise)}/></Field>
           <Field label={mt("profile.subjects")}><input name="subjects" defaultValue={localizedText(profile.subjects)}/></Field>
           <Field label={mt("profile.professionalLinks")} wide><input type="url" name="links" defaultValue={profile.links}/></Field>
-          <Field label={mt("profile.photo")} wide><input type="file" accept="image/*"/></Field>
+          <Field label={mt("profile.photo")} wide><input type="file" name="profileImage" accept="image/jpeg,image/png,image/webp"/></Field>
           <div className="mentor-form-actions"><button className="button button-primary" type="submit">{mt("common.save")}</button></div>
         </form>
       </section>
@@ -728,8 +770,8 @@ export function App() {
     {toast && <div className="toast-message" role="status">{toast}</div>}
   </div>;
 }
-function MentorSignIn({ onSubmit, onHome, message, busy, t }) {
-    return <main className="mentor-auth-page"><section className="mentor-auth-card"><SafeherLogo className="mentor-auth-logo" onClick={onHome}/><span className="mentor-eyebrow">{t("nav.workspace")}</span><h1>{t("profile.title")}</h1><p>{t("overview.subtitle")}</p><form onSubmit={onSubmit} noValidate><Field label={t("form.email")}><input name="email" type="email" required autoComplete="email" placeholder="mentor@example.org"/></Field><Field label={t("form.password")}><input name="password" type="password" required autoComplete="current-password" placeholder={t("form.passwordHint")}/></Field>{message && <p className="form-error" role="alert">{message}</p>}<button className="button button-primary full-width" type="submit" disabled={busy}>{busy ? t("common.loading") : t("nav.dashboard")} <ArrowRight size={15}/></button></form><p className="mentor-auth-demo"><ShieldCheck size={15}/> {t("profile.verification")}</p></section></main>;
+function MentorSignIn({ onSubmit, onHome, message, busy, t, signInLabel }) {
+    return <main className="mentor-auth-page"><section className="mentor-auth-card"><SafeherLogo className="mentor-auth-logo" onClick={onHome}/><span className="mentor-eyebrow">{t("nav.workspace")}</span><h1>{t("profile.title")}</h1><p>{t("overview.subtitle")}</p><form onSubmit={onSubmit} noValidate><Field label={t("form.email")}><input name="email" type="email" required autoComplete="email" placeholder="mentor@example.org"/></Field><Field label={t("form.password")}><input name="password" type="password" required autoComplete="current-password" placeholder={t("form.passwordHint")}/></Field>{message && <p className="form-error" role="alert">{message}</p>}<button className="button button-primary full-width" type="submit" disabled={busy}>{busy ? t("common.loading") : signInLabel} <ArrowRight size={15}/></button></form><p className="mentor-auth-demo"><ShieldCheck size={15}/> {t("profile.verification")}</p></section></main>;
 }
 function AccessDenied({ onSignOut, t }) {
     return <main className="mentor-auth-page"><section className="mentor-auth-card"><SafeherLogo className="mentor-auth-logo" onClick={onSignOut}/><span className="mentor-eyebrow">{t("nav.workspace")}</span><h1>{t("access.denied")}</h1><p>{t("access.body")}</p><button className="button button-primary full-width" onClick={onSignOut}>{t("access.switchAccount")}</button></section></main>;
@@ -743,8 +785,9 @@ function PanelHeading({ eyebrow, title, action, onAction }) {
 function Field({ label, wide, children }) {
     return <label className={`mentor-field ${wide ? "wide" : ""}`}><span>{label}</span>{children}</label>;
 }
-function Avatar({ name }) {
-    return <span className="avatar avatar-gold">{name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>;
+function Avatar({ name, imageUrl }) {
+    const initials = name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+    return <span className="avatar avatar-gold">{imageUrl ? <img className="profile-avatar-image" src={imageUrl} alt=""/> : initials}</span>;
 }
 function ProgressValue({ value }) {
     return <span className="mentor-progress-value"><span className="mentor-progress-track"><span style={{ width: `${value}%` }}/></span><b>{formatNumber(value)}%</b></span>;
